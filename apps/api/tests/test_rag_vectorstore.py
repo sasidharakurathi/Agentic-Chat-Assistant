@@ -253,3 +253,44 @@ async def test_query_sparse_returns_nothing_for_a_non_matching_query(pg: AsyncSe
         pg, assistant_id=document.assistant_id, query_text="astrophysics", top_k=10
     )
     assert results == []
+
+
+async def test_dense_search_leaves_out_another_models_vectors(pg: AsyncSession) -> None:
+    """The server switched between Voyage and the local model: vectors from
+    the old one share the dimension, compare without an error, and mean
+    nothing. They are left out (found by their words until reindexed);
+    chunks from before the model was recorded say nothing, and stay."""
+    document = await _seed_document(pg)
+    store = PgVectorStore()
+
+    def chunk(n: int, content: str, model: str | None) -> ChunkRecord:
+        return ChunkRecord(
+            document_id=document.id,
+            assistant_id=document.assistant_id,
+            org_id=document.org_id,
+            ordinal=n,
+            content=content,
+            embedding=_vec(lead=1.0 - n / 10),
+            metadata={"embedding_model": model} if model else {},
+        )
+
+    await store.upsert(
+        pg,
+        [
+            chunk(0, "old model", "local-bge-m3"),
+            chunk(1, "current", "voyage-3-large"),
+            chunk(2, "unrecorded", None),
+        ],
+    )
+    found = await store.query(
+        pg,
+        assistant_id=document.assistant_id,
+        embedding=_vec(lead=1.0),
+        top_k=3,
+        embedding_model="voyage-3-large",
+    )
+    assert [r.content for r in found] == ["current", "unrecorded"]
+    everything = await store.query(
+        pg, assistant_id=document.assistant_id, embedding=_vec(lead=1.0), top_k=3
+    )
+    assert len(everything) == 3, "no model given: no filter"

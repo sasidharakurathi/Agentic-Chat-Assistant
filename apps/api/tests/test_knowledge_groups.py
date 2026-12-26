@@ -402,6 +402,128 @@ async def test_a_restricted_source_is_never_held(
     assert (await _ingest(sid)).error == "past the hold"
 
 
+async def _indexed_as(sid: str, text: str) -> None:
+    """What a finished index of a restricted source leaves: ready, with
+    what the scan found recorded (restricted sources are never held)."""
+    async with get_sessionmaker()() as s:
+        source = await s.get(DataSource, uuid.UUID(sid))
+        assert source is not None
+        source.status = DataSourceStatus.ready
+        source.ingest_report = {"sensitive": sensitivity.scan(text, f"sha-{text}").as_json()}
+        await s.commit()
+
+
+async def _open_to_everyone(
+    client: AsyncClient, h: dict[str, str], aid: str, sid: str, *, confirm: bool = False
+) -> Any:
+    return await client.put(
+        f"{API}/assistants/{aid}/data-sources/{sid}/access",
+        json={"everyone": True, "group_ids": [], "confirm_sensitive": confirm},
+        headers=h,
+    )
+
+
+async def _confirmations(sid: str) -> list[AuditLog]:
+    async with get_sessionmaker()() as s:
+        return list(
+            await s.scalars(
+                select(AuditLog).where(
+                    AuditLog.action == "data_source.sensitive_confirmed",
+                    AuditLog.target_id == sid,
+                )
+            )
+        )
+
+
+async def test_a_flagged_source_needs_the_same_confirmation_to_become_everyones(
+    client: AsyncClient, queued: list[uuid.UUID]
+) -> None:
+    """Indexed while restricted (never held), then opened to everyone: that
+    used to be a plain access change, with no confirmation and no record of
+    what the scan found."""
+    org_id, people = await _org(client)
+    h = _h(org_id, people["owner"])
+    a = (await client.post(f"{API}/assistants", json={"name": "HR"}, headers=h)).json()
+    text = f"Staff PANs: {PANS}."
+    sid = await _source(client, h, a["id"], text)
+    hr = await _group(client, org_id, h, "HR")
+    assert (await _restrict(client, h, a["id"], sid, [hr])).status_code == 200
+    await _indexed_as(sid, text)
+    epoch = await _epoch(org_id)
+
+    r = await _open_to_everyone(client, h, a["id"], sid)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "sensitive_not_confirmed")
+    assert "PAN" in r.json()["error"]["message"]
+    assert r.json()["error"]["details"]["counts"] == {"pan": 3}
+    async with get_sessionmaker()() as s:
+        source = await s.get(DataSource, uuid.UUID(sid))
+        assert source is not None and source.everyone is False, "still the group's"
+    assert await _epoch(org_id) == epoch and await _confirmations(sid) == []
+
+    r = await _open_to_everyone(client, h, a["id"], sid, confirm=True)
+    assert r.status_code == 200, r.text
+    assert r.json()["everyone"] is True and r.json()["status"] == "ready", "nothing re-indexed"
+    (confirmed,) = await _confirmations(sid)
+    assert confirmed.meta["counts"] == {"pan": 3}
+    assert confirmed.actor_user_id == uuid.UUID(people["owner"].user_id)
+    assert await _epoch(org_id) > epoch
+
+    # Confirmed for this content: back to groups and out again needs no more.
+    assert (await _restrict(client, h, a["id"], sid, [hr])).status_code == 200
+    assert (await _open_to_everyone(client, h, a["id"], sid)).status_code == 200
+    assert len(await _confirmations(sid)) == 1
+
+    # New content is asked about again.
+    await _restrict(client, h, a["id"], sid, [hr])
+    await _indexed_as(sid, f"Updated. {text}")
+    r = await _open_to_everyone(client, h, a["id"], sid)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "sensitive_not_confirmed")
+
+
+async def test_a_source_the_scan_did_not_flag_opens_freely(
+    client: AsyncClient, queued: list[uuid.UUID]
+) -> None:
+    org_id, people = await _org(client)
+    h = _h(org_id, people["owner"])
+    a = (await client.post(f"{API}/assistants", json={"name": "IT"}, headers=h)).json()
+    text = "IT desk 9876543210, 9876543211, 9876543212."  # counted, never flagged
+    sid = await _source(client, h, a["id"], text)
+    it = await _group(client, org_id, h, "IT")
+    assert (await _restrict(client, h, a["id"], sid, [it])).status_code == 200
+    await _indexed_as(sid, text)
+    r = await _open_to_everyone(client, h, a["id"], sid)
+    assert r.status_code == 200 and r.json()["everyone"] is True
+    assert await _confirmations(sid) == [], "nothing to confirm"
+
+
+async def test_a_source_opened_to_everyone_while_it_was_fetched_is_held(
+    client: AsyncClient, queued: list[uuid.UUID], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The hold reads who may read it after the fetch, not at the job's
+    start: opened to everyone meanwhile, new flagged content is held."""
+    org_id, people = await _org(client)
+    h = _h(org_id, people["owner"])
+    a = (await client.post(f"{API}/assistants", json={"name": "Ops"}, headers=h)).json()
+    sid = await _source(client, h, a["id"], "Nothing secret yet.")
+    ops = await _group(client, org_id, h, "Ops")
+    assert (await _restrict(client, h, a["id"], sid, [ops])).status_code == 200
+    await _indexed_as(sid, "Nothing secret yet.")
+
+    real_fetch = ingest._fetch
+
+    async def fetched_then_opened(source: DataSource) -> Any:
+        """New content with a key, fetched while the builder opens it up."""
+        assert (await _open_to_everyone(client, h, a["id"], sid)).status_code == 200
+        source.config = {"text": f"Deploy with {KEY}."}
+        return await real_fetch(source)
+
+    monkeypatch.setattr(ingest, "_fetch", fetched_then_opened)
+    async with get_sessionmaker()() as s:
+        await ingest.ingest_data_source(s, uuid.UUID(sid))
+        source = await s.get(DataSource, uuid.UUID(sid))
+        assert source is not None and source.status is DataSourceStatus.held
+
+
 # ── share links ──────────────────────────────────────────────
 
 

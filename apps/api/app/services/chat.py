@@ -7,7 +7,7 @@ import contextlib
 import time
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -479,14 +479,18 @@ async def _submit_request(
     if who is ApprovalTier.asker:
         message = (
             f"Saved as request {ref_text}. It has not run: it runs once the person asking "
-            "confirms it on the card shown with your answer. Tell them to check the details "
-            "and confirm. Don't call this tool again for the same thing."
+            "confirms it on the card shown with your answer. Stop here: call no more tools, "
+            "and don't answer the rest yet. Reply in one short sentence, like: \"I'll wait "
+            f"for you to confirm {ref_text}, then carry on.\" You'll be told the outcome and "
+            "carry on then. Don't call this tool again for the same thing."
         )
     else:
         message = (
-            f"Saved as request {ref_text}. It has not run: it waits for an approver. When "
-            "it is decided, the outcome appears in this conversation and the person is "
-            "emailed. Tell them that plainly. Don't call this tool again for the same thing."
+            f"Saved as request {ref_text}. It has not run: it waits for an approver, and "
+            "the person is emailed when it is decided. Stop here: call no more tools, and "
+            "don't answer the rest yet. Reply in one short sentence, like: \"I'll wait for "
+            f"an approver to accept {ref_text}, then carry on.\" You'll be told the outcome "
+            "and carry on then. Don't call this tool again for the same thing."
         )
     return RequestOutcome("queued", message)
 
@@ -569,6 +573,26 @@ async def _request_notes(session: AsyncSession, conv: Conversation) -> str:
     )
 
 
+#: What a follow-up turn is asked, after the notes on the requests that
+#: ended. The person wrote nothing: the turn finishes what they asked.
+FOLLOW_UP_PROMPT = (
+    "[Nothing new from the person: the requests above have ended. Carry on with what "
+    "they asked. Tell them how it went, then finish the task if anything is left. Don't "
+    "ask them to write again first, and don't make a declined request again.]"
+)
+
+
+async def _last_outcome(session: AsyncSession, conv: Conversation) -> Message | None:
+    """The newest request outcome posted into the conversation: what a
+    follow-up's answer follows."""
+    return await session.scalar(
+        select(Message)
+        .where(Message.conversation_id == conv.id, Message.role == MessageRole.system)
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(1)
+    )
+
+
 async def _asker(session: AsyncSession, conv: Conversation) -> Asker | None:
     """Who is asking, for a declared action's `:asker_*` slots."""
     from app.models.user import User
@@ -635,10 +659,13 @@ async def run_message(
     text: str,
     unattended: Unattended | None = None,
     attachment_ids: list[uuid.UUID] | None = None,
+    follow_up: bool = False,
 ) -> AsyncGenerator[AgentEvent, None]:
     """One turn's events. What stops Chat for everyone raises an alert for
     the admins (Phase 8.9), and an answer that works resolves it.
-    `attachment_ids`: screenshots sent with the message (Phase 9.6)."""
+    `attachment_ids`: screenshots sent with the message (Phase 9.6).
+    `follow_up`: no message; the assistant carries on from requests that
+    ended (`follow_up` service), and `text` is unused."""
     conv = await load(session, conversation_id)
     org_id, assistant_id = conv.org_id, conv.assistant_id
     async with contextlib.aclosing(
@@ -648,6 +675,7 @@ async def run_message(
             text=text,
             unattended=unattended,
             attachment_ids=attachment_ids,
+            follow_up=follow_up,
         )
     ) as events:
         # A turn that failed still ends with `done`: only one that didn't
@@ -669,6 +697,7 @@ async def _run_message(
     text: str,
     unattended: Unattended | None = None,
     attachment_ids: list[uuid.UUID] | None = None,
+    follow_up: bool = False,
 ) -> AsyncGenerator[AgentEvent, None]:
     conv = await load(session, conversation_id)
     try:
@@ -778,6 +807,7 @@ async def _run_message(
                 knowledge,
                 fresh=fresh,
                 attachment_ids=attachment_ids or [],
+                follow_up=follow_up,
             )
         ) as events:
             async for ev in events:
@@ -941,13 +971,15 @@ def _unread_note(unread: int) -> str:
 @dataclass(frozen=True)
 class _Asked:
     """What the person sent, as the turn uses it: the saved message, its
-    text with any credential masked (Phase 9.6), whether one was, and the
-    screenshots sent with it."""
+    text with any credential masked (Phase 9.6), whether one was, the
+    screenshots sent with it, and the notes on requests that ended since
+    the last turn (Phase 9.1)."""
 
     message: Message
     text: str
     secret_hidden: bool
     sent: list[Attachment]
+    notes: str = ""
 
 
 async def _keep_message(
@@ -984,7 +1016,29 @@ SECRET_HIDDEN = (
 )
 
 
-async def _run_admitted(
+async def _begin(
+    session: AsyncSession,
+    conv: Conversation,
+    typed: str,
+    attachment_ids: list[uuid.UUID] | None,
+    *,
+    follow_up: bool,
+) -> _Asked | None:
+    """What the turn answers, and the notes on requests that ended since
+    the last one (Phase 9.1), which the model is told before it. A message
+    is kept as the person wrote it. A follow-up has no message: the notes
+    are all it goes on, and None when there are none left to tell."""
+    if not follow_up:
+        asked = await _keep_message(session, conv, typed, attachment_ids)
+        return replace(asked, notes=await _request_notes(session, conv))
+    notes = await _request_notes(session, conv)
+    outcome = await _last_outcome(session, conv)
+    if not notes or outcome is None:
+        return None
+    return _Asked(outcome, FOLLOW_UP_PROMPT, False, [], notes)
+
+
+async def _run_admitted(  # noqa: PLR0915 - one turn, start to end
     session: AsyncSession,
     conv: Conversation,
     config: AssistantConfig,
@@ -997,32 +1051,39 @@ async def _run_admitted(
     *,
     fresh: bool = False,
     attachment_ids: list[uuid.UUID] | None = None,
+    follow_up: bool = False,
 ) -> AsyncGenerator[AgentEvent, None]:
     """One turn, once it holds a concurrency slot. `fresh`: the asker lost
     access since their last message (Phase 9.4), so nothing earlier is
     resumed or replayed. `typed` is the message as sent; everything below
-    uses `asked.text`, with any credential in it masked (Phase 9.6)."""
-    asked = await _keep_message(session, conv, typed, attachment_ids)
-    # From here on it is kept (Phase 8.6): the page must not give it back.
-    yield AcceptedEvent(message_id=str(asked.message.id))
+    uses `asked.text`, with any credential in it masked (Phase 9.6).
+    `follow_up`: nothing was sent. The turn carries on from the requests
+    that ended, and its answer follows their outcome in the thread."""
+    asked = await _begin(session, conv, typed, attachment_ids, follow_up=follow_up)
+    if asked is None:
+        return
+    if not follow_up:
+        # From here on it is kept (Phase 8.6): the page must not give it back.
+        yield AcceptedEvent(message_id=str(asked.message.id))
     images, unread = await attachments.images_for(asked.sent)
+    # Files go as text, before the message: the question reads best last.
+    files = attachments.files_for(asked.sent)
 
     plan = await _plan(session, conv, config, asked.message.id, fresh=fresh)
     config, routing = await _routed(config, asked.text)
     # The first turn names its conversation, in parallel with the answer.
-    title_task = conversation_memory.start_title(conv, config, asked.text or "A screenshot")
+    title_task = conversation_memory.start_title(
+        conv, config, asked.text or ("A file" if files else "A screenshot")
+    )
     # A turn stops at whichever runs out first: the conversation's own cap or
     # the tightest of the org's and the assistant's budgets.
     remaining, budget_message = budgets.narrower(
         None if cap is None else max(0.0, cap - spent), gate
     )
-    # Requests that ended since the last turn (Phase 9.1): the model is told
-    # before the new message, which is stored as the person wrote it.
-    notes = await _request_notes(session, conv)
     turn = _new_turn(
         conv,
         config,
-        notes + _unread_note(unread) + asked.text,
+        asked.notes + _unread_note(unread) + files + asked.text,
         plan,
         remaining,
         budget_message,

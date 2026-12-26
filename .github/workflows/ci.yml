@@ -50,7 +50,8 @@ jobs:
           APP_ENV: test
           JWT_SECRET: ci-secret-value-that-is-definitely-long-enough
           DATABASE_URL: sqlite+aiosqlite:///./ci.db
-        run: pytest -q -m "not integration"
+        # One worker per CPU; each gets its own copy of ci.db (tests/conftest.py).
+        run: pytest -q -m "not integration" -n auto
 
       # The eval regression gate (task 6.2), again on its own so a red build
       # says which it was: a 15-case suite on a fixture assistant, with a

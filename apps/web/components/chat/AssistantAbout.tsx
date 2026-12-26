@@ -66,7 +66,7 @@ export function AssistantAbout({ assistantId }: { assistantId: string }) {
     <>
       <Button variant="ghost" size="sm" onClick={() => void show()} aria-haspopup="dialog">
         <Info aria-hidden />
-        About
+        <span className="sr-only sm:not-sr-only">About</span>
       </Button>
       <Dialog
         open={open}
@@ -102,8 +102,10 @@ export function AssistantAbout({ assistantId }: { assistantId: string }) {
                   <li key={u.label}>
                     {u.label}
                     {u.approval
-                      ? ": it asks first, and an admin approves each one"
-                      : ": without asking"}
+                      ? ": it asks first, and an approver decides each one"
+                      : u.confirm
+                        ? ": it asks first, and you confirm each one"
+                        : ": without asking"}
                     .
                   </li>
                 ))}

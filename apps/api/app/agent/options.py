@@ -21,6 +21,7 @@ from app.agent.caps_handoff import HANDOFF_TOOL, HandOff, build_handoff_tool
 from app.agent.caps_http import build_http_tool
 from app.agent.caps_memory import MemoryScope, build_memory_tool
 from app.agent.caps_mongo import build_mongo_tools
+from app.agent.caps_playbooks import PLAYBOOK_TOOL, build_playbook_tool, prompt_section
 from app.agent.caps_rag import build_kb_list_sources_tool, build_kb_search_tool
 from app.agent.caps_sql import build_sql_tools
 from app.agent.citations import CitationRegistry
@@ -150,8 +151,11 @@ def _enabled_caps(
             mongo_refs = [
                 d for d in config.databases if db_engines.get(d.connection_id) == "mongodb"
             ]
-        out.extend(build_sql_tools(assistant_id, sql_refs, asker))
-        out.extend(build_mongo_tools(assistant_id, mongo_refs))
+        # "Let the agent write SQL for it" off: no queries of its own on that
+        # connection, only the declared actions below. Every person's own
+        # rows then come only through actions pinned to who is asking.
+        out.extend(build_sql_tools(assistant_id, [d for d in sql_refs if d.nl2sql], asker))
+        out.extend(build_mongo_tools(assistant_id, [d for d in mongo_refs if d.nl2sql]))
         # Declared actions (Phase 9.1): named statements, filled in by the
         # model and, for the asker's own slots, by the platform.
         out.extend(build_action_tools(assistant_id, sql_refs, asker))
@@ -162,8 +166,20 @@ def _enabled_caps(
     # Getting a person (Phase 9.5): only with a conversation to hand off.
     if config.handoff.enabled and handoff is not None:
         out.append(build_handoff_tool(handoff))
+    # The builder's procedures: read from the version, so always the approved ones.
+    if config.playbooks:
+        out.append(build_playbook_tool(config.playbooks))
     return out
 
+
+# A question that joins two documents ("what do I need for a refund after 30
+# days, and who processes it?") is answered by the passage a first result
+# names but the question doesn't. One search rarely finds it; a second one,
+# for the name, does (KG-0, docs/research/knowledge-graphs.md §4.1 G1).
+_FOLLOW_UP_HINT = (
+    "When a result names a system, form, team or policy that the answer depends on "
+    "and you don't have its details yet, search for that name as well."
+)
 
 # Two variants, because the numbering the model is told to expect has to match
 # what kb_search actually prints. With citations on, markers come from the
@@ -177,11 +193,11 @@ _KB_PROMPT_CITED = (
     "cite it with exactly the marker printed on that result, and never renumber them. "
     "Write the marker with a space before the bracket, like 'the refund window [2].' - "
     "never glued to a word. Don't cite anything you didn't actually get from a "
-    "kb_search result."
+    "kb_search result. " + _FOLLOW_UP_HINT
 )
 _KB_PROMPT_PLAIN = (
     "You have a knowledge base available via kb_search. Search it before answering "
-    "questions it might cover, and answer from what it returns."
+    "questions it might cover, and answer from what it returns. " + _FOLLOW_UP_HINT
 )
 
 # Without this the model tends to invent table names on its first attempt and
@@ -293,6 +309,8 @@ def compose_system_prompt(
         parts.append(_MEMORY_PROMPT)
     if any(c.name.startswith(TOOL_PREFIX) for c in caps):
         parts.append(_ACTIONS_PROMPT)
+    if any(c.name == PLAYBOOK_TOOL for c in caps):
+        parts.append(prompt_section(config.playbooks))
     # The hand-off tool is built per turn, with the conversation (Phase 9.5):
     # it is in the turn's tools, not in `caps` here.
     if any(t.endswith(f"__{HANDOFF_TOOL}") for t in main_tools or ()):
@@ -387,9 +405,10 @@ def build_runtime_spec(
         # Pinned ids only: the CLI would choose a model itself for an alias.
         model=resolve_model(main.model),
         effort=main.effort,
-        # Opus 5.5 and Fable 5.1 refuse `thinking: disabled` with a 400, and a
-        # subagent runs under the turn's setting, so any of them in the turn
-        # means adaptive, whatever the assistant asked for (Phase 7a.6).
+        # Opus 5.5, Fable 5.1 and Sonnet 5.5 refuse `thinking: disabled` with a
+        # 400 (ALWAYS_THINKS), and a subagent runs under the turn's setting, so
+        # any of them in the turn means adaptive, whatever the assistant asked
+        # for (Phase 7a.6).
         thinking_adaptive=main.thinking.type == "adaptive"
         or always_thinks(main.model)
         or any(always_thinks(s.model) for s in specs if s.model),
@@ -488,6 +507,11 @@ def build_claude_options(spec: RuntimeSpec, can_use_tool: CanUseTool) -> Any:
             "CLAUDE_STREAM_IDLE_TIMEOUT_MS": str(settings.agent_stream_idle_timeout_ms),
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "DISABLE_TELEMETRY": "1",
+            # A turn ends when the main agent stops, so a subagent sent to the
+            # background reported back after the answer was over and its findings
+            # never reached the conversation ("I'll pass along what it finds").
+            # Subagents run in the foreground: the agent waits for them.
+            "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
             # The CLI inherits the server's environment. Started from a
             # terminal inside an editor with Claude Code, that includes the
             # port of the editor's integration, which would connect a tenant's

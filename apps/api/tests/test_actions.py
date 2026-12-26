@@ -491,3 +491,11 @@ async def test_actions_survive_the_canvas_and_are_named_on_the_card(
     about = (await client.get(f"{API}/chat/assistants/{aid}/about", headers=h)).json()
     said = str(about)
     assert "Look up my tickets" in said and "Close a ticket" in said
+
+
+def test_an_action_for_the_asker_says_so_and_another_does_not() -> None:
+    # Without it the model asked people for the email the platform fills in.
+    mine = actions._description(DeclaredAction.model_validate(MY_TICKETS))
+    assert actions.ASKER_NOTE in mine and "never ask them for their email" in mine
+    close = actions._description(DeclaredAction.model_validate(CLOSE_TICKET))
+    assert actions.ASKER_NOTE not in close

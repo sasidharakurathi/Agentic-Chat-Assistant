@@ -56,6 +56,19 @@ const CAPS_TYPE: Record<string, ToolNodeType> = {
   datetime: "tool",
 };
 
+/** An employee's steps arrive already in words (the server's `chat_view.LABELS`,
+ *  Phase 8.1), with no tool name or input to go on. A tool name never has a space. */
+function isLabel(name: string): boolean {
+  return /\s/.test(name);
+}
+
+const LABEL_TYPE: Record<string, ToolNodeType> = {
+  "Searched the knowledge base": "knowledge_base",
+  "Looked up data": "database",
+  "Checked its notes": "memory",
+  "Asked a helper": "subagent",
+};
+
 function mcpParts(name: string): { server: string; tool: string } | null {
   const m = /^mcp__([^_]+(?:-[^_]+)*)__(.+)$/.exec(name);
   return m ? { server: m[1], tool: m[2] } : null;
@@ -63,6 +76,7 @@ function mcpParts(name: string): { server: string; tool: string } | null {
 
 export function toolNodeType(name: string): ToolNodeType {
   if (name === "Agent") return "subagent";
+  if (isLabel(name)) return LABEL_TYPE[name] ?? "tool";
   const parts = mcpParts(name);
   if (!parts) return "tool";
   if (parts.server !== "caps") return "mcp_server";
@@ -95,6 +109,8 @@ function host(url: unknown): string | null {
  *  "Searched the knowledge base for "refunds"", "Used search on github".
  *  Built only from the call's own name and input; nothing is guessed. */
 export function toolSentence(name: string, input?: Record<string, unknown> | null): string {
+  // Already a sentence: "Used Searched the knowledge base" is what adding to it gave.
+  if (isLabel(name)) return name;
   const args = input ?? {};
   if (name === "Agent") {
     const role = named(args.subagent_type);
@@ -140,6 +156,12 @@ export function toolSentence(name: string, input?: Record<string, unknown> | nul
       return "Did a calculation";
     case "datetime":
       return "Checked the date and time";
+    case "read_playbook": {
+      const playbook = quoted(args.name);
+      return playbook ? `Followed the playbook ${playbook}` : "Followed a playbook";
+    }
+    case "hand_off":
+      return "Asked a person for help";
     case "memory": {
       const command = named(args.command);
       if (command === "view") return "Read its memory";

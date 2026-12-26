@@ -10,6 +10,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import { ApiError, budgets as budgetsApi, type PeopleBudgets as People } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
 import { DEFAULT_ROLES, limitWords, usedShare } from "@/lib/people-limits";
+import { ROLE_WORDS, type Role } from "@/lib/roles";
 
 const text = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 
@@ -83,7 +84,9 @@ export function PeopleBudgets({ orgId }: { orgId: string }) {
                 <tr key={p.user_id} className="border-border border-b align-top">
                   <td className="py-2 pr-4">
                     <span className="block">{p.name || p.email}</span>
-                    <span className="text-small text-muted-foreground">{p.role}</span>
+                    <span className="text-small text-muted-foreground">
+                      {ROLE_WORDS[p.role as Role] ?? p.role}
+                    </span>
                   </td>
                   <td className="num py-2 pr-4">
                     {formatUsd(p.spent_today_usd)} of {limitWords(p.daily_usd, p.own_daily)}

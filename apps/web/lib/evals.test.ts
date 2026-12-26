@@ -9,6 +9,8 @@ import {
   compareRuns,
   expectations,
   isActive,
+  kindOf,
+  kindRows,
   metricsOf,
   parseCasesFile,
   parseCsv,
@@ -167,6 +169,62 @@ describe("follow-up messages (Phase 9.8)", () => {
   });
 });
 
+describe("kinds of question (KG-0)", () => {
+  it("reads a kind from CSV and JSON, and names one it doesn't know", () => {
+    const csv = [
+      "input,question_kind",
+      "Who processes refunds?,multi_hop",
+      "Odd one,multihop",
+      "Plain,",
+    ].join("\n");
+    const { cases, problems } = parseCasesFile(csv, "cases.csv");
+    expect(cases.map((c) => c.metadata)).toEqual([
+      { question_kind: "multi_hop" },
+      undefined,
+      undefined,
+    ]);
+    expect(problems).toEqual([
+      `Row 3 has question_kind "multihop", which isn't one of single_fact, multi_hop, comparison, entity, themes, unanswerable. It was left without one.`,
+    ]);
+
+    const json = parseCasesFile(
+      JSON.stringify([
+        { input: "a", metadata: { question_kind: "unanswerable", kind: "follow-up" } },
+        { input: "b", question_kind: "comparison" },
+        { input: "c", metadata: { question_kind: "nope" } },
+      ]),
+      "x.json",
+    );
+    expect(json.cases.map((c) => c.metadata)).toEqual([
+      // "kind" is the author's own tag, kept as it was.
+      { question_kind: "unanswerable", kind: "follow-up" },
+      { question_kind: "comparison" },
+      undefined,
+    ]);
+    expect(json.problems).toHaveLength(1);
+    expect(kindOf({ question_kind: "themes" })).toBe("themes");
+    expect(kindOf({ question_kind: "nope" })).toBeNull();
+    expect(kindOf({ kind: "themes" })).toBeNull();
+    expect(kindOf(undefined)).toBeNull();
+  });
+
+  it("keeps the kind and the author's notes through an export and import", () => {
+    const drafts: EvalCaseDraft[] = [
+      {
+        input: "Who processes refunds?",
+        metadata: { question_kind: "multi_hop", owner: "support" },
+      },
+    ];
+    expect(parseCasesFile(casesToCsv(drafts), "c.csv").cases[0].metadata).toEqual({
+      question_kind: "multi_hop",
+    });
+    expect(parseCasesFile(casesToJson(drafts), "c.json").cases[0].metadata).toEqual({
+      question_kind: "multi_hop",
+      owner: "support",
+    });
+  });
+});
+
 describe("saying what a case checks", () => {
   it("lists only what was asked for", () => {
     expect(expectations({}, {})).toEqual([]);
@@ -240,8 +298,61 @@ describe("runs", () => {
       ["recall", null],
       ["mrr", null],
       ["ndcg", null],
+      ["all_required", null],
+      ["turn_recall", null],
+      ["turn_all_required", null],
     ]);
     expect(metricsOf(run({}))[0].text).toBeNull();
+  });
+
+  it("shows retrieval over the answer's searches, and each kind of question", () => {
+    const measured = run({
+      cases: 2,
+      passed: 1,
+      pass_rate: 0.5,
+      retrieval: { recall: 0.5, mrr: 1, ndcg: 0.6, all_required: 0 },
+      retrieval_turn: { recall: 1, all_required: 1 },
+      by_kind: {
+        multi_hop: {
+          cases: 1,
+          passed: 1,
+          pass_rate: 1,
+          retrieval_turn: { recall: 1, all_required: 1 },
+          few: true,
+        },
+        later_kind: { cases: 1, passed: 0, pass_rate: 0, retrieval_turn: null, few: true },
+      },
+    });
+    const text = Object.fromEntries(metricsOf(measured).map((m) => [m.key, m.text]));
+    expect([text.all_required, text.turn_recall, text.turn_all_required]).toEqual([
+      "0%",
+      "1.00",
+      "100%",
+    ]);
+    expect(kindRows(measured)).toEqual([
+      {
+        kind: "multi_hop",
+        group: "Multi-hop questions",
+        cases: 1,
+        passed: 1,
+        passRate: 1,
+        recall: 1,
+        complete: 1,
+        few: true,
+      },
+      // A kind this page doesn't know yet is shown as it came.
+      {
+        kind: "later_kind",
+        group: "later_kind",
+        cases: 1,
+        passed: 0,
+        passRate: 0,
+        recall: null,
+        complete: null,
+        few: true,
+      },
+    ]);
+    expect(kindRows(run({ cases: 1 }))).toEqual([]);
   });
 
   it("compares two runs by number and by case", () => {

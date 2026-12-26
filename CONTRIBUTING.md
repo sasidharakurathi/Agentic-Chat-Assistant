@@ -26,7 +26,12 @@ Run `just check` (lint + typecheck + tests). CI runs the same.
 
 - **Python**: `ruff` (lint + format), `mypy` (typed; `disallow_untyped_defs` in `app/`),
   `pytest` (async, `asyncio_mode=auto`). Tests use SQLite; integration tests that need
-  Postgres are marked `@pytest.mark.integration`.
+  Postgres are marked `@pytest.mark.integration`. Run the unit tests in parallel with
+  `pytest apps/api -m "not integration" -n auto` (pytest-xdist; about 13 minutes on 16
+  CPUs, against 1h40m in one process). Each worker gets its own temp folder and SQLite
+  database. Integration tests share the dev Postgres, Redis and MinIO, so run them in one
+  process. A test whose name is built from a random or time-stamped value needs fixed
+  `ids=`, or the workers disagree about what the tests are.
 - **Web**: `eslint` (`eslint-config-next`), `prettier`, `tsc --noEmit`.
 
 ## Conventions

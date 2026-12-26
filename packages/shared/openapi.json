@@ -346,6 +346,14 @@
           "models": {
             "$ref": "#/components/schemas/ModelRoles-Input"
           },
+          "playbooks": {
+            "items": {
+              "$ref": "#/components/schemas/Playbook"
+            },
+            "maxItems": 30,
+            "title": "Playbooks",
+            "type": "array"
+          },
           "system_prompt": {
             "default": "You are a helpful assistant.",
             "maxLength": 100000,
@@ -368,6 +376,14 @@
           "models": {
             "$ref": "#/components/schemas/ModelRoles-Output"
           },
+          "playbooks": {
+            "items": {
+              "$ref": "#/components/schemas/Playbook"
+            },
+            "maxItems": 30,
+            "title": "Playbooks",
+            "type": "array"
+          },
           "system_prompt": {
             "default": "You are a helpful assistant.",
             "maxLength": 100000,
@@ -379,7 +395,8 @@
           "system_prompt",
           "models",
           "approval_policy",
-          "handoff"
+          "handoff",
+          "playbooks"
         ],
         "title": "AgentNodeData",
         "type": "object"
@@ -1380,6 +1397,14 @@
           "models": {
             "$ref": "#/components/schemas/ModelRoles-Input"
           },
+          "playbooks": {
+            "items": {
+              "$ref": "#/components/schemas/Playbook"
+            },
+            "maxItems": 30,
+            "title": "Playbooks",
+            "type": "array"
+          },
           "rag": {
             "$ref": "#/components/schemas/RagConfig-Input"
           },
@@ -1440,6 +1465,14 @@
           "models": {
             "$ref": "#/components/schemas/ModelRoles-Output"
           },
+          "playbooks": {
+            "items": {
+              "$ref": "#/components/schemas/Playbook"
+            },
+            "maxItems": 30,
+            "title": "Playbooks",
+            "type": "array"
+          },
           "rag": {
             "$ref": "#/components/schemas/RagConfig-Output"
           },
@@ -1478,7 +1511,8 @@
           "memory",
           "approval_policy",
           "router",
-          "handoff"
+          "handoff",
+          "playbooks"
         ],
         "title": "AssistantConfig",
         "type": "object"
@@ -1830,9 +1864,25 @@
             "title": "Created At",
             "type": "string"
           },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "default": "image",
+            "title": "Kind",
             "type": "string"
           },
           "message_id": {
@@ -1846,6 +1896,16 @@
               }
             ],
             "title": "Message Id"
+          },
+          "secret_hidden": {
+            "default": false,
+            "title": "Secret Hidden",
+            "type": "boolean"
+          },
+          "text_cut": {
+            "default": false,
+            "title": "Text Cut",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1854,7 +1914,11 @@
           "message_id",
           "content_type",
           "bytes",
-          "created_at"
+          "created_at",
+          "kind",
+          "filename",
+          "text_cut",
+          "secret_hidden"
         ],
         "title": "AttachmentOut",
         "type": "object"
@@ -2083,6 +2147,31 @@
           "file"
         ],
         "title": "Body_upload_data_source_api_v1_assistants__assistant_id__data_sources_upload_post",
+        "type": "object"
+      },
+      "Body_upload_library_item_api_v1_library_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_library_item_api_v1_library_upload_post",
         "type": "object"
       },
       "BudgetLimits": {
@@ -2399,6 +2488,18 @@
             ],
             "title": "Last Message At"
           },
+          "schedule_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Id"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -2410,7 +2511,8 @@
           "assistant_name",
           "title",
           "created_at",
-          "last_message_at"
+          "last_message_at",
+          "schedule_id"
         ],
         "title": "ChatConversationOut",
         "type": "object"
@@ -2433,6 +2535,81 @@
           "offline_help"
         ],
         "title": "ChatHelpOut",
+        "type": "object"
+      },
+      "ConflictOut": {
+        "description": "A fact this source states that another source contradicts.",
+        "properties": {
+          "other_name": {
+            "title": "Other Name",
+            "type": "string"
+          },
+          "other_says": {
+            "title": "Other Says",
+            "type": "string"
+          },
+          "other_source_id": {
+            "title": "Other Source Id",
+            "type": "string"
+          },
+          "this_says": {
+            "title": "This Says",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "other_source_id",
+          "other_name",
+          "this_says",
+          "other_says",
+          "why"
+        ],
+        "title": "ConflictOut",
+        "type": "object"
+      },
+      "ConflictReportOut": {
+        "description": "The contradiction check after its last index (`rag.conflicts`).",
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "found": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictOut"
+            },
+            "title": "Found",
+            "type": "array"
+          },
+          "pairs": {
+            "default": 0,
+            "title": "Pairs",
+            "type": "integer"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          }
+        },
+        "required": [
+          "checked_at",
+          "skipped",
+          "pairs",
+          "found"
+        ],
+        "title": "ConflictReportOut",
         "type": "object"
       },
       "ContentUrl": {
@@ -2622,6 +2799,18 @@
             "title": "Running",
             "type": "boolean"
           },
+          "schedule_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Id"
+          },
           "solved": {
             "anyOf": [
               {
@@ -2676,6 +2865,7 @@
           "created_at",
           "last_message_at",
           "running",
+          "schedule_id",
           "title_hidden",
           "messages",
           "messages_next_cursor",
@@ -2796,6 +2986,18 @@
             "title": "Running",
             "type": "boolean"
           },
+          "schedule_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Id"
+          },
           "status": {
             "$ref": "#/components/schemas/ConversationStatus"
           },
@@ -2828,9 +3030,76 @@
           "created_at",
           "last_message_at",
           "running",
+          "schedule_id",
           "title_hidden"
         ],
         "title": "ConversationSummary",
+        "type": "object"
+      },
+      "CorrectionOut": {
+        "description": "A corrected answer (a test case from the review queue) that fails on\nthis version.",
+        "properties": {
+          "held_before": {
+            "default": false,
+            "title": "Held Before",
+            "type": "boolean"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "suite_name": {
+            "title": "Suite Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "suite_name",
+          "run_id",
+          "held_before"
+        ],
+        "title": "CorrectionOut",
+        "type": "object"
+      },
+      "CorrectionsOut": {
+        "description": "Answers someone corrected through the review queue, as test cases:\nwhether they still hold on this version.",
+        "properties": {
+          "cases": {
+            "default": 0,
+            "title": "Cases",
+            "type": "integer"
+          },
+          "failing": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionOut"
+            },
+            "title": "Failing",
+            "type": "array"
+          },
+          "holding": {
+            "default": 0,
+            "title": "Holding",
+            "type": "integer"
+          },
+          "not_run": {
+            "default": 0,
+            "title": "Not Run",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cases",
+          "holding",
+          "failing",
+          "not_run"
+        ],
+        "title": "CorrectionsOut",
         "type": "object"
       },
       "CostForecastOut": {
@@ -2903,6 +3172,22 @@
           "note"
         ],
         "title": "CostForecastOut",
+        "type": "object"
+      },
+      "CreateDriveSources": {
+        "description": "A Google Drive or Docs link: to a file, or to a folder of them.",
+        "properties": {
+          "link": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link"
+        ],
+        "title": "CreateDriveSources",
         "type": "object"
       },
       "CreateTextSource": {
@@ -3079,6 +3364,18 @@
             "title": "Document Count",
             "type": "integer"
           },
+          "drive_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drive Synced At"
+          },
           "error": {
             "anyOf": [
               {
@@ -3129,9 +3426,37 @@
               }
             ]
           },
+          "library_source_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Source Id"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "needs_reindex": {
+            "description": "Indexed by an embedding model this server no longer uses (it\nswitched between Voyage and the local model): found only by its\nwords until it is reindexed (`rag.embedders.current_model`).",
+            "readOnly": true,
+            "title": "Needs Reindex",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceOwnerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "progress": {
             "anyOf": [
@@ -3142,6 +3467,57 @@
                 "type": "null"
               }
             ]
+          },
+          "review_due": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Due"
+          },
+          "review_every_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Every Days"
+          },
+          "review_overdue": {
+            "default": false,
+            "title": "Review Overdue",
+            "type": "boolean"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By Name"
           },
           "status": {
             "$ref": "#/components/schemas/DataSourceStatus"
@@ -3177,7 +3553,16 @@
           "ingest_report",
           "progress",
           "everyone",
-          "group_ids"
+          "group_ids",
+          "owner",
+          "review_every_days",
+          "reviewed_at",
+          "reviewed_by_name",
+          "review_due",
+          "review_overdue",
+          "drive_synced_at",
+          "library_source_id",
+          "needs_reindex"
         ],
         "title": "DataSourceSummary",
         "type": "object"
@@ -3186,7 +3571,8 @@
         "enum": [
           "file",
           "url",
-          "text"
+          "text",
+          "google_drive"
         ],
         "title": "DataSourceType",
         "type": "string"
@@ -4816,6 +5202,61 @@
         "title": "DriftItem",
         "type": "object"
       },
+      "DriveAddOut": {
+        "description": "What adding a Drive link made: a source for the file, or one for each\nreadable file in the folder.",
+        "properties": {
+          "already": {
+            "default": 0,
+            "title": "Already",
+            "type": "integer"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/DataSourceSummary"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "skipped",
+          "already"
+        ],
+        "title": "DriveAddOut",
+        "type": "object"
+      },
+      "DriveStatusOut": {
+        "description": "Whether Google Drive is set up, and who to share files with.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "account"
+        ],
+        "title": "DriveStatusOut",
+        "type": "object"
+      },
       "Edge-Input": {
         "additionalProperties": false,
         "properties": {
@@ -6064,6 +6505,77 @@
           "trace_id"
         ],
         "title": "EvalTurnOut",
+        "type": "object"
+      },
+      "FailingCheckOut": {
+        "description": "An answer that failed, for admins: scores and its conversation, to\nopen with a recorded reason. No text.",
+        "properties": {
+          "answered_at": {
+            "format": "date-time",
+            "title": "Answered At",
+            "type": "string"
+          },
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Scores",
+            "type": "object"
+          },
+          "version_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Number"
+          }
+        },
+        "required": [
+          "id",
+          "answered_at",
+          "version_number",
+          "scores",
+          "conversation_id"
+        ],
+        "title": "FailingCheckOut",
+        "type": "object"
+      },
+      "FailingSourceOut": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "data_source_id": {
+            "format": "uuid",
+            "title": "Data Source Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data_source_id",
+          "name",
+          "answers"
+        ],
+        "title": "FailingSourceOut",
         "type": "object"
       },
       "FeedbackCommentOut": {
@@ -7783,6 +8295,155 @@
         "title": "HttpRequestTool",
         "type": "object"
       },
+      "ImpactItemOut": {
+        "description": "One question asked of both versions.",
+        "properties": {
+          "after": {
+            "default": "",
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "default": "",
+            "title": "Before",
+            "type": "string"
+          },
+          "changed": {
+            "default": false,
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "origin": {
+            "default": "eval",
+            "enum": [
+              "review",
+              "eval"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "what_changed": {
+            "default": "",
+            "title": "What Changed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "origin",
+          "before",
+          "after",
+          "changed",
+          "what_changed",
+          "error"
+        ],
+        "title": "ImpactItemOut",
+        "type": "object"
+      },
+      "ImpactOut": {
+        "description": "The answer impact preview (`services.impact`): the same questions asked\nof the live version and this one, and which answers change.",
+        "properties": {
+          "asked": {
+            "default": 0,
+            "title": "Asked",
+            "type": "integer"
+          },
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "default": 0.0,
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImpactItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "live_version": {
+            "title": "Live Version",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "live_version",
+          "started_at",
+          "finished_at",
+          "asked",
+          "changed",
+          "items",
+          "cost_usd",
+          "error"
+        ],
+        "title": "ImpactOut",
+        "type": "object"
+      },
       "IngestProgress": {
         "description": "Where a running ingestion is (``app.rag.progress``).",
         "properties": {
@@ -7829,6 +8490,16 @@
             "title": "Chunks",
             "type": "integer"
           },
+          "conflicts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConflictReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "context_failed": {
             "default": 0,
             "title": "Context Failed",
@@ -7865,6 +8536,16 @@
             "title": "Embedding Model",
             "type": "string"
           },
+          "rate_limited": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateLimitedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reused_context": {
             "default": 0,
             "title": "Reused Context",
@@ -7898,7 +8579,9 @@
           "context_failed",
           "context_skipped",
           "cost_usd",
-          "sensitive"
+          "sensitive",
+          "rate_limited",
+          "conflicts"
         ],
         "title": "IngestReportOut",
         "type": "object"
@@ -8122,6 +8805,101 @@
         "title": "InvitePreview",
         "type": "object"
       },
+      "KindScoreOut": {
+        "description": "One kind of question in a suite's run (KG-0): retrieval that helps\none kind can hurt another, so a reviewer sees each.",
+        "properties": {
+          "cases": {
+            "default": 0,
+            "title": "Cases",
+            "type": "integer"
+          },
+          "complete_retrieval": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complete Retrieval"
+          },
+          "few": {
+            "default": false,
+            "title": "Few",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "pass_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Rate"
+          },
+          "passed": {
+            "default": 0,
+            "title": "Passed",
+            "type": "integer"
+          },
+          "previous_complete_retrieval": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Complete Retrieval"
+          },
+          "previous_pass_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Pass Rate"
+          }
+        },
+        "required": [
+          "kind",
+          "cases",
+          "passed",
+          "pass_rate",
+          "complete_retrieval",
+          "few",
+          "previous_pass_rate",
+          "previous_complete_retrieval"
+        ],
+        "title": "KindScoreOut",
+        "type": "object"
+      },
+      "KnowledgeAnswerIn": {
+        "properties": {
+          "text": {
+            "maxLength": 50000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "KnowledgeAnswerIn",
+        "type": "object"
+      },
       "KnowledgeBaseNode-Input": {
         "additionalProperties": false,
         "properties": {
@@ -8255,6 +9033,275 @@
         "title": "KnowledgeBaseNodeData",
         "type": "object"
       },
+      "KnowledgeChangeOut": {
+        "description": "One source that changed between the live version and this one.",
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "removed",
+              "edited",
+              "recut"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "diff": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Diff",
+            "type": "array"
+          },
+          "lines_added": {
+            "default": 0,
+            "title": "Lines Added",
+            "type": "integer"
+          },
+          "lines_removed": {
+            "default": 0,
+            "title": "Lines Removed",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "text_missing": {
+            "default": false,
+            "title": "Text Missing",
+            "type": "boolean"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_id",
+          "name",
+          "change",
+          "lines_added",
+          "lines_removed",
+          "diff",
+          "truncated",
+          "text_missing"
+        ],
+        "title": "KnowledgeChangeOut",
+        "type": "object"
+      },
+      "KnowledgeDeclineIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "KnowledgeDeclineIn",
+        "type": "object"
+      },
+      "KnowledgeRequestIn": {
+        "properties": {
+          "asked_group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked Group Id"
+          },
+          "asked_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked User Id"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "KnowledgeRequestIn",
+        "type": "object"
+      },
+      "KnowledgeRequestOut": {
+        "properties": {
+          "answer_source_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Source Id"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "answered_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By Name"
+          },
+          "asked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By Name"
+          },
+          "asked_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "user",
+                  "group"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked Kind"
+          },
+          "asked_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked Name"
+          },
+          "assistant_id": {
+            "format": "uuid",
+            "title": "Assistant Id",
+            "type": "string"
+          },
+          "assistant_name": {
+            "title": "Assistant Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "declined_reason": {
+            "default": "",
+            "title": "Declined Reason",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "answered",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assistant_id",
+          "assistant_name",
+          "question",
+          "note",
+          "asked_kind",
+          "asked_name",
+          "asked_by_name",
+          "status",
+          "answer_source_id",
+          "answered_by_name",
+          "answered_at",
+          "declined_reason",
+          "created_at"
+        ],
+        "title": "KnowledgeRequestOut",
+        "type": "object"
+      },
       "LeavingOut": {
         "description": "What deactivating someone hands on, closes or revokes (7b.4).",
         "properties": {
@@ -8304,6 +9351,307 @@
           "editor_of"
         ],
         "title": "LeavingOut",
+        "type": "object"
+      },
+      "LibraryDriveOut": {
+        "properties": {
+          "already": {
+            "default": 0,
+            "title": "Already",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "skipped",
+          "already"
+        ],
+        "title": "LibraryDriveOut",
+        "type": "object"
+      },
+      "LibraryItemOut": {
+        "properties": {
+          "bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes"
+          },
+          "can_edit": {
+            "default": false,
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "everyone": {
+            "title": "Everyone",
+            "type": "boolean"
+          },
+          "group_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Group Ids",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceOwnerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_due": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Due"
+          },
+          "review_every_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Every Days"
+          },
+          "review_overdue": {
+            "default": false,
+            "title": "Review Overdue",
+            "type": "boolean"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "type": {
+            "$ref": "#/components/schemas/DataSourceType"
+          },
+          "uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uri"
+          },
+          "used_by": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryUseOut"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "uri",
+          "bytes",
+          "everyone",
+          "group_ids",
+          "owner",
+          "review_every_days",
+          "reviewed_at",
+          "review_due",
+          "review_overdue",
+          "created_by_name",
+          "created_at",
+          "used_by",
+          "can_edit"
+        ],
+        "title": "LibraryItemOut",
+        "type": "object"
+      },
+      "LibraryReindexOut": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "LibraryReindexOut",
+        "type": "object"
+      },
+      "LibraryRename": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LibraryRename",
+        "type": "object"
+      },
+      "LibraryTextIn": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "text",
+            "default": "text",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "LibraryTextIn",
+        "type": "object"
+      },
+      "LibraryUrlIn": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "const": "url",
+            "default": "url",
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "LibraryUrlIn",
+        "type": "object"
+      },
+      "LibraryUseOut": {
+        "description": "One assistant's copy of the item, and how its indexing stands.",
+        "properties": {
+          "assistant_id": {
+            "format": "uuid",
+            "title": "Assistant Id",
+            "type": "string"
+          },
+          "assistant_name": {
+            "title": "Assistant Name",
+            "type": "string"
+          },
+          "data_source_id": {
+            "format": "uuid",
+            "title": "Data Source Id",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DataSourceStatus"
+          }
+        },
+        "required": [
+          "assistant_id",
+          "assistant_name",
+          "data_source_id",
+          "status",
+          "error"
+        ],
+        "title": "LibraryUseOut",
         "type": "object"
       },
       "LinkTicketOut": {
@@ -9795,7 +11143,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "maxItems": 4,
+            "maxItems": 7,
             "title": "Attachment Ids",
             "type": "array"
           },
@@ -10536,6 +11884,16 @@
           "sole_reviewer_self_approval": {
             "title": "Sole Reviewer Self Approval",
             "type": "boolean"
+          },
+          "spot_check_monthly_usd": {
+            "default": 5.0,
+            "title": "Spot Check Monthly Usd",
+            "type": "number"
+          },
+          "spot_check_percent": {
+            "default": 0,
+            "title": "Spot Check Percent",
+            "type": "number"
           }
         },
         "required": [
@@ -10552,6 +11910,8 @@
           "action_reminder_hours",
           "internal_destinations",
           "builder_monthly_usd",
+          "spot_check_percent",
+          "spot_check_monthly_usd",
           "org_mode",
           "can_edit"
         ],
@@ -10711,6 +12071,32 @@
               }
             ],
             "title": "Sole Reviewer Self Approval"
+          },
+          "spot_check_monthly_usd": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spot Check Monthly Usd"
+          },
+          "spot_check_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spot Check Percent"
           }
         },
         "title": "OrgSettingsUpdate",
@@ -11609,6 +12995,37 @@
         "title": "PipelineSuggestion",
         "type": "object"
       },
+      "Playbook": {
+        "additionalProperties": false,
+        "description": "A procedure the agent follows when a request matches it\n(`agent.caps_playbooks`). Only `name` and `when` are in the prompt; the\nsteps are read when needed. Part of the version, so approved with it.",
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "steps": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Steps",
+            "type": "string"
+          },
+          "when": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "when",
+          "steps"
+        ],
+        "title": "Playbook",
+        "type": "object"
+      },
       "Position-Input": {
         "additionalProperties": false,
         "properties": {
@@ -11766,12 +13183,18 @@
             "default": true,
             "title": "Password",
             "type": "boolean"
+          },
+          "signup": {
+            "default": true,
+            "title": "Signup",
+            "type": "boolean"
           }
         },
         "required": [
           "password",
           "google",
-          "google_domain"
+          "google_domain",
+          "signup"
         ],
         "title": "ProvidersOut",
         "type": "object"
@@ -12101,6 +13524,25 @@
         "title": "RagRetrieval",
         "type": "object"
       },
+      "RateLimitedOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "retry_at": {
+            "format": "date-time",
+            "title": "Retry At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempts",
+          "retry_at"
+        ],
+        "title": "RateLimitedOut",
+        "type": "object"
+      },
       "ReadyResponse": {
         "properties": {
           "checks": {
@@ -12347,12 +13789,27 @@
                 "thumbs_down",
                 "not_solved",
                 "failed",
-                "declined"
+                "declined",
+                "low_score"
               ],
               "type": "string"
             },
             "title": "Reasons",
             "type": "array"
+          },
+          "spot_check": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SpotCheckScoreOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spot Check"
           },
           "state": {
             "enum": [
@@ -12402,7 +13859,8 @@
           "decided_at",
           "fixed_version_number",
           "asker_told",
-          "conversation_id"
+          "conversation_id",
+          "spot_check"
         ],
         "title": "ReviewItemOut",
         "type": "object"
@@ -13196,6 +14654,364 @@
         "title": "SandboxLimits",
         "type": "object"
       },
+      "ScheduleIn": {
+        "properties": {
+          "at": {
+            "description": "The time of day, \"HH:MM\".",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "At",
+            "type": "string"
+          },
+          "audience": {
+            "default": "me",
+            "enum": [
+              "me",
+              "group"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "cadence": {
+            "enum": [
+              "daily",
+              "weekdays",
+              "weekly"
+            ],
+            "title": "Cadence",
+            "type": "string"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          },
+          "weekday": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday"
+          }
+        },
+        "required": [
+          "cadence",
+          "at",
+          "timezone",
+          "name",
+          "prompt"
+        ],
+        "title": "ScheduleIn",
+        "type": "object"
+      },
+      "ScheduleOut": {
+        "properties": {
+          "assistant_id": {
+            "format": "uuid",
+            "title": "Assistant Id",
+            "type": "string"
+          },
+          "assistant_name": {
+            "title": "Assistant Name",
+            "type": "string"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "audience": {
+            "enum": [
+              "me",
+              "group"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "cadence": {
+            "enum": [
+              "daily",
+              "weekdays",
+              "weekly"
+            ],
+            "title": "Cadence",
+            "type": "string"
+          },
+          "can_edit": {
+            "default": false,
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Note"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "last_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "weekday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday"
+          }
+        },
+        "required": [
+          "id",
+          "assistant_id",
+          "assistant_name",
+          "name",
+          "prompt",
+          "cadence",
+          "weekday",
+          "at",
+          "timezone",
+          "audience",
+          "group_id",
+          "group_name",
+          "enabled",
+          "next_run_at",
+          "last_run_at",
+          "last_status",
+          "last_note",
+          "created_by_name",
+          "can_edit",
+          "created_at"
+        ],
+        "title": "ScheduleOut",
+        "type": "object"
+      },
+      "ScheduleUpdate": {
+        "description": "Only what is sent changes. The timing is sent whole, or not at all.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "cadence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "daily",
+                  "weekdays",
+                  "weekly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cadence"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "weekday": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday"
+          }
+        },
+        "title": "ScheduleUpdate",
+        "type": "object"
+      },
       "ShareCreated": {
         "properties": {
           "created_at": {
@@ -13351,6 +15167,11 @@
       "SourceAccess": {
         "description": "Who may read a source. Nobody, if not everyone and no groups.",
         "properties": {
+          "confirm_sensitive": {
+            "default": false,
+            "title": "Confirm Sensitive",
+            "type": "boolean"
+          },
           "everyone": {
             "title": "Everyone",
             "type": "boolean"
@@ -13369,6 +15190,294 @@
           "everyone"
         ],
         "title": "SourceAccess",
+        "type": "object"
+      },
+      "SourceOwnerOut": {
+        "description": "Who owns a source: a member or a group, by name.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "user",
+              "group"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "SourceOwnerOut",
+        "type": "object"
+      },
+      "SourceStewardOut": {
+        "description": "What an answer's citation shows about its source: who owns it, and\nwhen its content was last checked.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceOwnerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_due": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Due"
+          },
+          "review_overdue": {
+            "default": false,
+            "title": "Review Overdue",
+            "type": "boolean"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          }
+        },
+        "required": [
+          "id",
+          "owner",
+          "reviewed_at",
+          "review_due",
+          "review_overdue"
+        ],
+        "title": "SourceStewardOut",
+        "type": "object"
+      },
+      "SourceStewardship": {
+        "description": "Who owns a source (a member or a group, never both; neither is no\nowner), and how often its content should be reviewed (null: never).",
+        "properties": {
+          "owner_group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Group Id"
+          },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
+          },
+          "review_every_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Every Days"
+          }
+        },
+        "title": "SourceStewardship",
+        "type": "object"
+      },
+      "SpotCheckScoreOut": {
+        "properties": {
+          "dimension": {
+            "title": "Dimension",
+            "type": "string"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dimension",
+          "score",
+          "rationale"
+        ],
+        "title": "SpotCheckScoreOut",
+        "type": "object"
+      },
+      "SpotCheckTrendOut": {
+        "description": "Scores only: never a question, an answer or the judge's reasons.",
+        "properties": {
+          "failing_sources": {
+            "items": {
+              "$ref": "#/components/schemas/FailingSourceOut"
+            },
+            "title": "Failing Sources",
+            "type": "array"
+          },
+          "monthly_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usd"
+          },
+          "pass_score": {
+            "title": "Pass Score",
+            "type": "integer"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "number"
+          },
+          "spent_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent Usd"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/SpotCheckVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/SpotCheckWeekOut"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "percent",
+          "pass_score",
+          "weeks",
+          "versions",
+          "failing_sources",
+          "monthly_usd",
+          "spent_usd"
+        ],
+        "title": "SpotCheckTrendOut",
+        "type": "object"
+      },
+      "SpotCheckVersionOut": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "version_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Number"
+          }
+        },
+        "required": [
+          "version_number",
+          "checked",
+          "passed"
+        ],
+        "title": "SpotCheckVersionOut",
+        "type": "object"
+      },
+      "SpotCheckWeekOut": {
+        "properties": {
+          "averages": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Averages",
+            "type": "object"
+          },
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "not_graded": {
+            "title": "Not Graded",
+            "type": "integer"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "checked",
+          "passed",
+          "not_graded",
+          "averages"
+        ],
+        "title": "SpotCheckWeekOut",
         "type": "object"
       },
       "SubagentNode-Input": {
@@ -13627,6 +15736,13 @@
             ],
             "title": "Finished At"
           },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/KindScoreOut"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
           "pass_rate": {
             "anyOf": [
               {
@@ -13710,7 +15826,8 @@
           "errors",
           "pass_rate",
           "previous_pass_rate",
-          "regressions"
+          "regressions",
+          "kinds"
         ],
         "title": "SuiteScoreOut",
         "type": "object"
@@ -14519,6 +16636,11 @@
             "title": "Approval",
             "type": "boolean"
           },
+          "confirm": {
+            "default": false,
+            "title": "Confirm",
+            "type": "boolean"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -14526,7 +16648,8 @@
         },
         "required": [
           "label",
-          "approval"
+          "approval",
+          "confirm"
         ],
         "title": "UseOut",
         "type": "object"
@@ -14886,8 +17009,28 @@
             ],
             "title": "Compared With"
           },
+          "corrections": {
+            "$ref": "#/components/schemas/CorrectionsOut"
+          },
           "cost": {
             "$ref": "#/components/schemas/CostForecastOut"
+          },
+          "impact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImpactOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "knowledge_changes": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeChangeOut"
+            },
+            "title": "Knowledge Changes",
+            "type": "array"
           },
           "notes": {
             "items": {
@@ -14917,7 +17060,10 @@
           "scorecard",
           "safety",
           "cost",
-          "notes"
+          "notes",
+          "knowledge_changes",
+          "corrections",
+          "impact"
         ],
         "title": "VersionEvidenceOut",
         "type": "object"
@@ -17088,6 +19234,76 @@
         ]
       }
     },
+    "/api/v1/assistants/{assistant_id}/data-sources/google-drive": {
+      "post": {
+        "description": "A Google Drive file, or every readable file in a folder, as sources\nkept in sync with Drive (`services.drive_sources`). The file or folder\nmust be shared with the service account. Audited, one entry a file.",
+        "operationId": "add_drive_sources_api_v1_assistants__assistant_id__data_sources_google_drive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDriveSources"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveAddOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Drive Sources",
+        "tags": [
+          "data-sources"
+        ]
+      }
+    },
     "/api/v1/assistants/{assistant_id}/data-sources/upload": {
       "post": {
         "operationId": "upload_data_source_api_v1_assistants__assistant_id__data_sources_upload_post",
@@ -17295,7 +19511,7 @@
     },
     "/api/v1/assistants/{assistant_id}/data-sources/{data_source_id}/access": {
       "put": {
-        "description": "Who may read it (Phase 9.4): everyone, or groups; audited.",
+        "description": "Who may read it (Phase 9.4): everyone, or groups; audited. A library\ncopy's is the library item's, changed there.",
         "operationId": "set_source_access_api_v1_assistants__assistant_id__data_sources__data_source_id__access_put",
         "parameters": [
           {
@@ -17443,6 +19659,86 @@
         ]
       }
     },
+    "/api/v1/assistants/{assistant_id}/data-sources/{data_source_id}/stewardship": {
+      "put": {
+        "description": "Its owner (a member or a group) and how often it is reviewed; audited.\nA library copy's are the library item's, changed there.",
+        "operationId": "set_source_stewardship_api_v1_assistants__assistant_id__data_sources__data_source_id__stewardship_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "data_source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Data Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceStewardship"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataSourceSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Source Stewardship",
+        "tags": [
+          "data-sources"
+        ]
+      }
+    },
     "/api/v1/assistants/{assistant_id}/data-sources/{data_source_id}:confirm-everyone": {
       "post": {
         "description": "Index a source the scan held back, for everyone (Phase 9.4): what it\nfound is recorded in the audit log with who confirmed it.",
@@ -17577,6 +19873,76 @@
           }
         },
         "summary": "Reindex Data Source",
+        "tags": [
+          "data-sources"
+        ]
+      }
+    },
+    "/api/v1/assistants/{assistant_id}/data-sources/{data_source_id}:reviewed": {
+      "post": {
+        "description": "Its content was checked, which starts the next review cycle: by its\nowner, a member of its owning group, or one of the assistant's editors\n(an owner may be an Employee, so this is a Chat route).",
+        "operationId": "mark_source_reviewed_api_v1_assistants__assistant_id__data_sources__data_source_id__reviewed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "data_source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Data Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataSourceSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Source Reviewed",
         "tags": [
           "data-sources"
         ]
@@ -19173,6 +21539,208 @@
         ]
       }
     },
+    "/api/v1/assistants/{assistant_id}/knowledge-requests": {
+      "get": {
+        "description": "Every question put to someone for this assistant, newest first.",
+        "operationId": "for_assistant_api_v1_assistants__assistant_id__knowledge_requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/KnowledgeRequestOut"
+                  },
+                  "title": "Response For Assistant Api V1 Assistants  Assistant Id  Knowledge Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "For Assistant",
+        "tags": [
+          "knowledge-requests"
+        ]
+      },
+      "post": {
+        "description": "Put a question the assistant couldn't answer to a member or a group;\nthey are emailed. Audited.",
+        "operationId": "ask_api_v1_assistants__assistant_id__knowledge_requests_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask",
+        "tags": [
+          "knowledge-requests"
+        ]
+      }
+    },
+    "/api/v1/assistants/{assistant_id}/library/{library_item_id}": {
+      "post": {
+        "description": "Use a library item on this assistant: a linked copy, indexed into it,\nreaching Chat with its next approved version.",
+        "operationId": "attach_library_item_api_v1_assistants__assistant_id__library__library_item_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Library Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataSourceSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach Library Item",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/api/v1/assistants/{assistant_id}/listing": {
       "get": {
         "description": "The draft listing (Phase 8.5): category, starters, audience. What Chat\nshows is the live version's.",
@@ -20378,6 +22946,359 @@
         ]
       }
     },
+    "/api/v1/assistants/{assistant_id}/schedules": {
+      "get": {
+        "description": "This assistant's group schedules, for its editors. People's own\nschedules stay theirs.",
+        "operationId": "assistant_schedules_api_v1_assistants__assistant_id__schedules_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleOut"
+                  },
+                  "title": "Response Assistant Schedules Api V1 Assistants  Assistant Id  Schedules Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assistant Schedules",
+        "tags": [
+          "schedules"
+        ]
+      },
+      "post": {
+        "description": "Ask this assistant something on a timetable: for yourself, if you can\nchat with it; for each member of a group, if you are one of its editors.\nEach run asks as each recipient, in a new conversation of theirs.",
+        "operationId": "create_schedule_api_v1_assistants__assistant_id__schedules_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Schedule",
+        "tags": [
+          "schedules"
+        ]
+      }
+    },
+    "/api/v1/assistants/{assistant_id}/source-stewards": {
+      "get": {
+        "description": "Who owns each cited source and when it was last reviewed, for an\nanswer's Sources list. Employees too, and only sources the caller may\nread: one they can't is left out, as if it had no owner. None asked\nfor, none given.",
+        "operationId": "source_stewards_api_v1_assistants__assistant_id__source_stewards_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ids"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourceStewardOut"
+                  },
+                  "title": "Response Source Stewards Api V1 Assistants  Assistant Id  Source Stewards Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Source Stewards",
+        "tags": [
+          "data-sources"
+        ]
+      }
+    },
+    "/api/v1/assistants/{assistant_id}/spot-checks": {
+      "get": {
+        "description": "How its live answers score with the judge, week by week (UTC weeks\nfrom Monday, the last twelve): how many were checked and passed, the\naverage of each score, and the sources failing answers cited. Never a\nquestion, an answer or a rationale. Admins also get the monthly cap and\nwhat is spent of it.",
+        "operationId": "spot_check_trend_api_v1_assistants__assistant_id__spot_checks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpotCheckTrendOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Spot Check Trend",
+        "tags": [
+          "spot checks"
+        ]
+      }
+    },
+    "/api/v1/assistants/{assistant_id}/spot-checks/failing": {
+      "get": {
+        "description": "For admins: the answers that failed, newest first, with their scores\nand conversation, to open with a recorded reason. No text.",
+        "operationId": "failing_spot_checks_api_v1_assistants__assistant_id__spot_checks_failing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FailingCheckOut"
+                  },
+                  "title": "Response Failing Spot Checks Api V1 Assistants  Assistant Id  Spot Checks Failing Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Failing Spot Checks",
+        "tags": [
+          "spot checks"
+        ]
+      }
+    },
     "/api/v1/assistants/{assistant_id}/traffic": {
       "get": {
         "description": "Traffic on the canvas (Phase 10.2): per station of the draft, the\nlive calls, errors and approval requests in the last `hours`; the agent\ncarries the turns. Counts only.",
@@ -21038,6 +23959,75 @@
           }
         },
         "summary": "Version Evidence",
+        "tags": [
+          "assistants"
+        ]
+      }
+    },
+    "/api/v1/assistants/{assistant_id}/versions/{number}/impact": {
+      "post": {
+        "description": "Ask the same questions of the live version and this one, and say\nwhich answers change (`services.impact`): the eval cases, and what people\nsent through the review queue. Spends like an eval run; audited.",
+        "operationId": "preview_version_impact_api_v1_assistants__assistant_id__versions__number__impact_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Version Impact",
         "tags": [
           "assistants"
         ]
@@ -22122,7 +25112,7 @@
     },
     "/api/v1/auth/providers": {
       "get": {
-        "description": "The ways to sign in here, for the sign-in page.",
+        "description": "The ways to sign in here, and whether anyone may sign up without an\ninvite, for the sign-in page and the landing page.",
         "operationId": "providers_api_v1_auth_providers_get",
         "responses": {
           "200": {
@@ -23638,7 +26628,7 @@
     },
     "/api/v1/conversations/{conversation_id}/attachments": {
       "post": {
-        "description": "Attach a screenshot (PNG, JPEG, WebP or GIF, up to 5 MB) to this\nconversation. It is sent with the next message that names it. Only the\nperson who started the conversation can attach to it.",
+        "description": "Attach a screenshot (PNG, JPEG, WebP or GIF, up to 5 MB) or a file\n(PDF, Word, Excel, CSV, text or Markdown, up to 10 MB) to this\nconversation. A file's text is read now, for this conversation only. It\nis sent with the next message that names it. Only the person who\nstarted the conversation can attach to it.",
         "operationId": "upload_attachment_api_v1_conversations__conversation_id__attachments_post",
         "parameters": [
           {
@@ -23708,7 +26698,7 @@
     },
     "/api/v1/conversations/{conversation_id}/attachments/{attachment_id}/content": {
       "get": {
-        "description": "One of this conversation's screenshots, for whoever may read the\nconversation. Served as the image type decided from its bytes at upload,\ninline, and never sniffed into anything else: nothing in it can run.",
+        "description": "One of this conversation's screenshots or files, for whoever may read\nthe conversation. Served as the type decided from its bytes at upload\nand never sniffed into anything else: an image inline, a file always as\na download, so nothing in either can run in the app's page.",
         "operationId": "attachment_content_api_v1_conversations__conversation_id__attachments__attachment_id__content_get",
         "parameters": [
           {
@@ -23769,9 +26759,9 @@
         "responses": {
           "200": {
             "content": {
-              "image/*": {}
+              "*/*": {}
             },
-            "description": "The image itself."
+            "description": "The image or file itself."
           },
           "422": {
             "content": {
@@ -25725,6 +28715,73 @@
         ]
       }
     },
+    "/api/v1/google-drive": {
+      "get": {
+        "description": "Whether Google Drive is set up on this server, and the service\naccount's address to share files and folders with.",
+        "operationId": "google_drive_status_api_v1_google_drive_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-org-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Org-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Drive Status",
+        "tags": [
+          "data-sources"
+        ]
+      }
+    },
     "/api/v1/invites/{token}": {
       "get": {
         "description": "Unauthenticated on purpose: the invitee may not have an account yet,\nand needs to know which email to sign in with. The token is 32 random\nbytes and single-use, so holding it is the authorisation.",
@@ -25823,6 +28880,970 @@
         "summary": "Accept Invite",
         "tags": [
           "orgs"
+        ]
+      }
+    },
+    "/api/v1/knowledge-requests": {
+      "get": {
+        "description": "The open questions put to you, or to a group you are in.",
+        "operationId": "mine_api_v1_knowledge_requests_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-org-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Org-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/KnowledgeRequestOut"
+                  },
+                  "title": "Response Mine Api V1 Knowledge Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mine",
+        "tags": [
+          "knowledge-requests"
+        ]
+      }
+    },
+    "/api/v1/knowledge-requests/{request_id}:answer": {
+      "post": {
+        "description": "Answer it: the answer becomes a source you own on the assistant,\nand reaches Chat with its next approved version. The question names its\norganisation; someone outside it is told it doesn't exist.",
+        "operationId": "answer_api_v1_knowledge_requests__request_id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer",
+        "tags": [
+          "knowledge-requests"
+        ]
+      }
+    },
+    "/api/v1/knowledge-requests/{request_id}:decline": {
+      "post": {
+        "description": "Not yours to answer, and why: the builder sees the reason.",
+        "operationId": "decline_api_v1_knowledge_requests__request_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeDeclineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decline",
+        "tags": [
+          "knowledge-requests"
+        ]
+      }
+    },
+    "/api/v1/library": {
+      "get": {
+        "description": "Every item, with where each is used and how its copies stand.",
+        "operationId": "list_library_api_v1_library_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-org-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Org-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryItemOut"
+                  },
+                  "title": "Response List Library Api V1 Library Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Library",
+        "tags": [
+          "library"
+        ]
+      },
+      "post": {
+        "description": "A web page or pasted text, kept once for every assistant that uses it.\nAudited.",
+        "operationId": "add_library_item_api_v1_library_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-org-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Org-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "text": "#/components/schemas/LibraryTextIn",
+                    "url": "#/components/schemas/LibraryUrlIn"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/LibraryUrlIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LibraryTextIn"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Library Item",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/v1/library/google-drive": {
+      "post": {
+        "description": "A Google Drive file, or each readable file in a folder (watched for new\nones), as library items. It must be shared with the service account.",
+        "operationId": "add_library_drive_api_v1_library_google_drive_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-org-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Org-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDriveSources"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryDriveOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Library Drive",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/v1/library/upload": {
+      "post": {
+        "description": "A file (PDF, Word, Markdown, HTML or text, up to 50 MB) for the library.",
+        "operationId": "upload_library_item_api_v1_library_upload_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-org-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Org-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_library_item_api_v1_library_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Library Item",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/v1/library/{library_item_id}": {
+      "delete": {
+        "description": "Refused while an assistant uses it.",
+        "operationId": "delete_library_item_api_v1_library__library_item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Library Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Library Item",
+        "tags": [
+          "library"
+        ]
+      },
+      "get": {
+        "operationId": "get_library_item_api_v1_library__library_item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Library Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Library Item",
+        "tags": [
+          "library"
+        ]
+      },
+      "patch": {
+        "description": "Rename it, and every copy with it.",
+        "operationId": "rename_library_item_api_v1_library__library_item_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Library Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Library Item",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/v1/library/{library_item_id}/access": {
+      "put": {
+        "description": "Who may read it, on every copy: the assistants that use it follow.",
+        "operationId": "set_library_access_api_v1_library__library_item_id__access_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Library Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Library Access",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/v1/library/{library_item_id}/stewardship": {
+      "put": {
+        "description": "Its owner and review interval, for every copy too.",
+        "operationId": "set_library_stewardship_api_v1_library__library_item_id__stewardship_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Library Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceStewardship"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Library Stewardship",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/v1/library/{library_item_id}:reindex": {
+      "post": {
+        "description": "Read it again in every assistant that uses it. Each new copy reaches\nChat with that assistant's next approved version.",
+        "operationId": "reindex_library_item_api_v1_library__library_item_id__reindex_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Library Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryReindexOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reindex Library Item",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/api/v1/library/{library_item_id}:reviewed": {
+      "post": {
+        "description": "Its content was checked: the next review is an interval from now.",
+        "operationId": "mark_library_reviewed_api_v1_library__library_item_id__reviewed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "library_item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Library Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Library Reviewed",
+        "tags": [
+          "library"
         ]
       }
     },
@@ -29457,6 +33478,258 @@
         "summary": "Recommend Starter",
         "tags": [
           "assist"
+        ]
+      }
+    },
+    "/api/v1/schedules": {
+      "get": {
+        "description": "Your own schedules, and the group ones you may change.",
+        "operationId": "my_schedules_api_v1_schedules_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-org-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Org-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleOut"
+                  },
+                  "title": "Response My Schedules Api V1 Schedules Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Schedules",
+        "tags": [
+          "schedules"
+        ]
+      }
+    },
+    "/api/v1/schedules/{schedule_id}": {
+      "delete": {
+        "description": "The conversations it started stay, as their recipients' own.",
+        "operationId": "delete_schedule_api_v1_schedules__schedule_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "schedule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Schedule Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Schedule",
+        "tags": [
+          "schedules"
+        ]
+      },
+      "patch": {
+        "description": "Rename it, change the question or the timetable, or pause and resume it.",
+        "operationId": "update_schedule_api_v1_schedules__schedule_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "schedule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Schedule Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Schedule",
+        "tags": [
+          "schedules"
+        ]
+      }
+    },
+    "/api/v1/schedules/{schedule_id}:run": {
+      "post": {
+        "description": "Run it once now, as it would run on its timetable, which stays as it\nis. Its recipients get their answers in Chat within a minute or two.\nAudited.",
+        "operationId": "run_schedule_now_api_v1_schedules__schedule_id__run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "schedule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Schedule Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Schedule Now",
+        "tags": [
+          "schedules"
         ]
       }
     },

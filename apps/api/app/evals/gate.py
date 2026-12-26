@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from app.evals.suite import FIXTURES_DIR
+from app.schemas.evals import QUESTION_KINDS
 
 #: How far below its baseline a metric may fall before the build fails.
 #: One case of a 15-case suite is 0.067, so this allows rounding noise and
@@ -30,6 +31,21 @@ WATCHED: tuple[tuple[tuple[str, ...], str], ...] = (
     (("retrieval", "recall"), "retrieval recall"),
     (("retrieval", "mrr"), "retrieval MRR"),
     (("retrieval", "ndcg"), "retrieval nDCG"),
+    # KG-0: every labelled source found, and retrieval over the whole answer.
+    (("retrieval", "all_required"), "complete retrieval"),
+    (("retrieval_turn", "recall"), "answer-level recall"),
+    (("retrieval_turn", "all_required"), "answer-level complete retrieval"),
+)
+
+#: The same rule for each kind of question (KG-0), under `by_kind`: so a
+#: change that helps multi-hop questions can't hide that it hurt single-fact
+#: ones. Only where both runs had enough cases of the kind (neither is
+#: `few`): one case of five is 0.2, which is noise, not a regression.
+KIND_WATCHED: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("pass_rate",), "pass rate"),
+    (("retrieval", "recall"), "retrieval recall"),
+    (("retrieval_turn", "recall"), "answer-level recall"),
+    (("retrieval_turn", "all_required"), "answer-level complete retrieval"),
 )
 
 
@@ -64,28 +80,50 @@ def _at(metrics: Mapping[str, Any], path: tuple[str, ...]) -> float | None:
     return float(value) if isinstance(value, int | float) else None
 
 
+def _kind(metrics: Mapping[str, Any], kind: str) -> Mapping[str, Any] | None:
+    found = (metrics.get("by_kind") or {}).get(kind)
+    return found if isinstance(found, Mapping) else None
+
+
+def _fallen(
+    metrics: Mapping[str, Any],
+    floors: Mapping[str, Any],
+    watched: tuple[tuple[tuple[str, ...], str], ...],
+    tolerance: float,
+) -> list[str]:
+    reasons: list[str] = []
+    for path, name in watched:
+        floor = _at(floors, path)
+        if floor is None:
+            continue
+        now = _at(metrics, path)
+        if now is None:
+            reasons.append(f"{name} was not measured (baseline {floor:.4f})")
+        elif now < floor - tolerance:
+            reasons.append(
+                f"{name} fell to {now:.4f} from a baseline of {floor:.4f} "
+                f"(allowed drop {tolerance:.2f})"
+            )
+    return reasons
+
+
 def regressions(metrics: Mapping[str, Any], baseline: Baseline) -> list[str]:
     """Why this run fails the gate; empty when it passes.
 
     - A watched metric fell more than the tolerance below its baseline.
     - A metric the baseline has is missing from the run: a measure that
       silently stopped being taken is a regression, not a pass.
+    - Either of those for one kind of question (`KIND_WATCHED`).
     - A case errored: the turn itself broke.
     - The suite shrank: deleting the failing case is not a fix.
     """
-    reasons: list[str] = []
-    for path, name in WATCHED:
-        floor = _at(baseline.metrics, path)
-        if floor is None:
+    reasons = _fallen(metrics, baseline.metrics, WATCHED, baseline.tolerance)
+    for kind, label in QUESTION_KINDS.items():
+        before, now = _kind(baseline.metrics, kind), _kind(metrics, kind)
+        if before is None or before.get("few") or (now is not None and now.get("few")):
             continue
-        now = _at(metrics, path)
-        if now is None:
-            reasons.append(f"{name} was not measured (baseline {floor:.4f})")
-        elif now < floor - baseline.tolerance:
-            reasons.append(
-                f"{name} fell to {now:.4f} from a baseline of {floor:.4f} "
-                f"(allowed drop {baseline.tolerance:.2f})"
-            )
+        watched = tuple((path, f"{label}: {name}") for path, name in KIND_WATCHED)
+        reasons += _fallen(now or {}, before, watched, baseline.tolerance)
     errors = int(metrics.get("errors") or 0)
     if errors:
         reasons.append(f"{errors} case(s) ended in an error")
@@ -95,4 +133,11 @@ def regressions(metrics: Mapping[str, Any], baseline: Baseline) -> list[str]:
     return reasons
 
 
-__all__ = ["DEFAULT_TOLERANCE", "WATCHED", "Baseline", "load_baseline", "regressions"]
+__all__ = [
+    "DEFAULT_TOLERANCE",
+    "KIND_WATCHED",
+    "WATCHED",
+    "Baseline",
+    "load_baseline",
+    "regressions",
+]

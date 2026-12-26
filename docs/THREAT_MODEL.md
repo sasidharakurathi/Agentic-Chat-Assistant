@@ -983,6 +983,18 @@ differ.
 - `GET /api/v1/assistants/{assistant_id}/versions/{number}`
 - `GET /api/v1/assistants/{assistant_id}/versions/{number}/drift`
 - `POST /api/v1/assistants:from-sample`
+- `GET /api/v1/google-drive`
+- `GET /api/v1/library`
+- `POST /api/v1/library`
+- `POST /api/v1/library/google-drive`
+- `POST /api/v1/library/upload`
+- `DELETE /api/v1/library/{library_item_id}`
+- `GET /api/v1/library/{library_item_id}`
+- `PATCH /api/v1/library/{library_item_id}`
+- `PUT /api/v1/library/{library_item_id}/access`
+- `PUT /api/v1/library/{library_item_id}/stewardship`
+- `POST /api/v1/library/{library_item_id}:reindex`
+- `POST /api/v1/library/{library_item_id}:reviewed`
 - `GET /api/v1/mcp-presets`
 - `GET /api/v1/mcp-runner`
 - `GET /api/v1/orgs/{org_id}/budgets`
@@ -999,9 +1011,11 @@ differ.
 - `GET /api/v1/assistants/{assistant_id}/analytics`
 - `GET /api/v1/assistants/{assistant_id}/approvers`
 - `POST /api/v1/assistants/{assistant_id}/data-sources`
+- `POST /api/v1/assistants/{assistant_id}/data-sources/google-drive`
 - `POST /api/v1/assistants/{assistant_id}/data-sources/upload`
 - `DELETE /api/v1/assistants/{assistant_id}/data-sources/{data_source_id}`
 - `PUT /api/v1/assistants/{assistant_id}/data-sources/{data_source_id}/access`
+- `PUT /api/v1/assistants/{assistant_id}/data-sources/{data_source_id}/stewardship`
 - `POST /api/v1/assistants/{assistant_id}/data-sources/{data_source_id}:confirm-everyone`
 - `POST /api/v1/assistants/{assistant_id}/data-sources/{data_source_id}:reindex`
 - `POST /api/v1/assistants/{assistant_id}/db-connections`
@@ -1019,6 +1033,9 @@ differ.
 - `POST /api/v1/assistants/{assistant_id}/http-connections`
 - `DELETE /api/v1/assistants/{assistant_id}/http-connections/{http_connection_id}`
 - `PATCH /api/v1/assistants/{assistant_id}/http-connections/{http_connection_id}`
+- `GET /api/v1/assistants/{assistant_id}/knowledge-requests`
+- `POST /api/v1/assistants/{assistant_id}/knowledge-requests`
+- `POST /api/v1/assistants/{assistant_id}/library/{library_item_id}`
 - `PUT /api/v1/assistants/{assistant_id}/listing`
 - `POST /api/v1/assistants/{assistant_id}/mcp-servers`
 - `DELETE /api/v1/assistants/{assistant_id}/mcp-servers/{server_id}`
@@ -1030,6 +1047,8 @@ differ.
 - `GET /api/v1/assistants/{assistant_id}/review-queue`
 - `POST /api/v1/assistants/{assistant_id}/review-queue/{item_id}:dismiss`
 - `POST /api/v1/assistants/{assistant_id}/review-queue/{item_id}:to-case`
+- `GET /api/v1/assistants/{assistant_id}/schedules`
+- `GET /api/v1/assistants/{assistant_id}/spot-checks`
 - `POST /api/v1/assistants/{assistant_id}/versions`
 - `POST /api/v1/assistants/{assistant_id}/versions/{number}/withdraw`
 - `GET /api/v1/eval-runs/{run_id}`
@@ -1059,8 +1078,11 @@ differ.
 - `GET /api/v1/assistants/{assistant_id}/conversations`
 - `POST /api/v1/assistants/{assistant_id}/conversations`
 - `GET /api/v1/assistants/{assistant_id}/data-sources/{data_source_id}/content-url`
+- `POST /api/v1/assistants/{assistant_id}/data-sources/{data_source_id}:reviewed`
 - `DELETE /api/v1/assistants/{assistant_id}/memories`
 - `GET /api/v1/assistants/{assistant_id}/memories`
+- `POST /api/v1/assistants/{assistant_id}/schedules`
+- `GET /api/v1/assistants/{assistant_id}/source-stewards`
 - `GET /api/v1/chat/access`
 - `GET /api/v1/chat/assistants`
 - `GET /api/v1/chat/assistants/{assistant_id}`
@@ -1069,6 +1091,13 @@ differ.
 - `GET /api/v1/chat/help`
 - `GET /api/v1/chat/notice`
 - `POST /api/v1/chat/notice:accept`
+- `GET /api/v1/knowledge-requests`
+- `POST /api/v1/knowledge-requests/{request_id}:answer`
+- `POST /api/v1/knowledge-requests/{request_id}:decline`
+- `GET /api/v1/schedules`
+- `DELETE /api/v1/schedules/{schedule_id}`
+- `PATCH /api/v1/schedules/{schedule_id}`
+- `POST /api/v1/schedules/{schedule_id}:run`
 
 ### Chat, reading a conversation: the person who started it, employees included; an admin or the owner, giving a reason that is recorded first
 
@@ -1110,9 +1139,11 @@ differ.
 - `PUT /api/v1/assistants/{assistant_id}/approvers`
 - `POST /api/v1/assistants/{assistant_id}/archive`
 - `PUT /api/v1/assistants/{assistant_id}/budget`
+- `GET /api/v1/assistants/{assistant_id}/spot-checks/failing`
 - `POST /api/v1/assistants/{assistant_id}/unarchive`
 - `POST /api/v1/assistants/{assistant_id}/versions/{number}/approve`
 - `GET /api/v1/assistants/{assistant_id}/versions/{number}/evidence`
+- `POST /api/v1/assistants/{assistant_id}/versions/{number}/impact`
 - `POST /api/v1/assistants/{assistant_id}/versions/{number}/make-live`
 - `POST /api/v1/assistants/{assistant_id}/versions/{number}/reject`
 - `POST /api/v1/assistants/{assistant_id}:official`

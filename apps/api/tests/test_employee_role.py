@@ -167,7 +167,9 @@ async def test_an_employee_gets_the_answer_not_its_workings(client: AsyncClient,
     assert not {"usage", "thinking", "budget"} & set(kinds)
     # The memory tool may be called more than once (look, then write).
     calls = [e for e in events if e["type"] == "tool_call"]
-    assert calls and all((c["name"], c["input"]) == ("Checked its notes", {}) for c in calls)
+    assert calls and all(
+        (c["name"], c["input"], c["withheld"]) == ("Checked its notes", {}, True) for c in calls
+    )
     assert all(e.get("output", "") == "" for e in events if e["type"] == "tool_result")
 
     detail = (await client.get(f"{API}/conversations/{cid}", headers=h)).json()
@@ -176,6 +178,7 @@ async def test_an_employee_gets_the_answer_not_its_workings(client: AsyncClient,
     assert (answer["model"], answer["tokens_in"], answer["tokens_out"]) == (None, 0, 0)
     blocks = [b for b in answer["blocks"] if b["type"] == "tool_call"]
     assert blocks and all("input" not in b and "output" not in b for b in blocks)
+    assert all(b["withheld"] is True for b in blocks)
     assert {b["name"] for b in blocks} == {"Checked its notes"}
 
 
@@ -188,6 +191,7 @@ async def test_a_builder_still_sees_the_workings(client: AsyncClient, org: Org) 
     events = [json.loads(f) for f in await _turn(client, h, cid, "remember: tea, not coffee")]
     calls = [e for e in events if e["type"] == "tool_call"]
     assert calls and all(c["name"].endswith("memory") and c["input"] != {} for c in calls)
+    assert not any("withheld" in c for c in calls)
     assert "usage" in [e["type"] for e in events]
 
 
@@ -330,3 +334,7 @@ def test_tool_labels_are_words() -> None:
     assert chat_view.tool_label("mcp__jira__create_issue") == "Used jira"
     assert chat_view.tool_label("something_new") == "Used a tool"
     assert chat_view.tool_label("mcp__caps__act_request_access") == "Request access"
+    assert chat_view.tool_label("mcp__caps__read_playbook") == "Followed a playbook"
+    assert chat_view.tool_label("mcp__caps__hand_off") == "Asked a person for help"
+    # The platform's own server name is never shown.
+    assert chat_view.tool_label("mcp__caps__something_new") == "Used a tool"

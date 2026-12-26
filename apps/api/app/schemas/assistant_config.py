@@ -378,6 +378,49 @@ class ApprovalPolicy(_Strict):
     shell: Literal["deny"] = "deny"
 
 
+# ── Playbooks ────────────────────────────────────────────────
+
+#: A playbook's name, as the model passes it to `read_playbook`.
+PLAYBOOK_NAME_MAX = 80
+PLAYBOOK_WHEN_MAX = 500
+PLAYBOOK_STEPS_MAX = 20_000
+PLAYBOOKS_MAX = 30
+
+
+class Playbook(_Strict):
+    """A procedure the agent follows when a request matches it
+    (`agent.caps_playbooks`). Only `name` and `when` are in the prompt; the
+    steps are read when needed. Part of the version, so approved with it."""
+
+    name: str = Field(min_length=1, max_length=PLAYBOOK_NAME_MAX)
+    #: When to use it, in a sentence: what the model decides on.
+    when: str = Field(min_length=1, max_length=PLAYBOOK_WHEN_MAX)
+    steps: str = Field(min_length=1, max_length=PLAYBOOK_STEPS_MAX)
+
+    @field_validator("name", "when")
+    @classmethod
+    def _one_line(cls, v: str) -> str:
+        text = " ".join(v.split())
+        if not text:
+            raise ValueError("can't be blank")
+        return text
+
+    @field_validator("steps")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("can't be blank")
+        return v.strip()
+
+
+def check_playbooks(playbooks: list[Playbook]) -> list[Playbook]:
+    """Names are how the model asks for one: no two alike, ignoring case."""
+    names = [p.name.casefold() for p in playbooks]
+    if len(names) != len(set(names)):
+        raise ValueError("two playbooks share a name")
+    return playbooks
+
+
 # ── Top level ────────────────────────────────────────────────
 
 _UUID_RE = r"^[0-9a-fA-F-]{8,64}$"
@@ -398,6 +441,13 @@ class AssistantConfig(_Strict):
     router: RouterConfig = Field(default_factory=RouterConfig)
     #: Getting a person (Phase 9.5).
     handoff: HandoffConfig = Field(default_factory=HandoffConfig)
+    #: Procedures the agent follows when a request matches one.
+    playbooks: list[Playbook] = Field(default_factory=list, max_length=PLAYBOOKS_MAX)
+
+    @field_validator("playbooks")
+    @classmethod
+    def _unique_playbooks(cls, v: list[Playbook]) -> list[Playbook]:
+        return check_playbooks(v)
 
     @model_validator(mode="after")
     def _normalize_refs(self) -> AssistantConfig:

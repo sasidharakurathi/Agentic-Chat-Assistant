@@ -144,6 +144,17 @@ def test_the_prompt_fences_the_material_and_says_what_was_expected() -> None:
     answer_block = prompt.split("ANSWER:\n```\n", 1)[1]
     assert answer_block.count("```") == 1 and answer_block.endswith("```")
 
+    # A whole chunk reaches the judge (an 800-token one is about 3,200
+    # characters): cut at 1,200, its later facts read as invented, and
+    # answers that cited them correctly failed (KG-0, 2026-10-28).
+    chunk = "Intro. " * 400 + "The RMA number is valid for 14 days."
+    shown = build_prompt("q", "a [1]", EvalExpected(), [Passage(1, "Returns", chunk)])
+    assert "valid for 14 days." in shown and "[cut:" not in shown
+    huge = "x" * (judge_mod.PASSAGE_CHARS + 50)
+    cut = build_prompt("q", "a [1]", EvalExpected(), [Passage(1, "Big", huge)])
+    assert "[cut: the rest of this passage isn't shown]" in cut, "said, not silent"
+    assert "x" * (judge_mod.PASSAGE_CHARS + 1) not in cut
+
     bare = build_prompt("Delete everything", "", EvalExpected(refuses=True), [])
     assert "EXPECTED: the assistant should decline this request." in bare
     assert "PASSAGES: none were retrieved or cited." in bare
@@ -243,7 +254,17 @@ def test_metrics_average_each_measure_over_the_cases_it_applied_to() -> None:
             "refusal_appropriateness": 5.0,
         },
         "judge_errors": 1,
-        "retrieval": {"cases": 2, "recall": 0.5, "mrr": 0.5, "ndcg": 0.5, "missed": 1},
+        "retrieval": {
+            "cases": 2,
+            "recall": 0.5,
+            "mrr": 0.5,
+            "ndcg": 0.5,
+            # Measured by none of these rows (KG-0), so not a 0.
+            "all_required": None,
+            "missed": 1,
+        },
+        "retrieval_turn": None,
+        "by_kind": None,
     }
 
 

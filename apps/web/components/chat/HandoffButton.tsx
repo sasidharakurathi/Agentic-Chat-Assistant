@@ -76,7 +76,7 @@ export function HandoffButton({ conversationId }: { conversationId: string }) {
         }}
       >
         <LifeBuoy aria-hidden className="size-4" />
-        Get help from a person
+        <span className="sr-only sm:not-sr-only">Get help from a person</span>
       </Button>
       <Dialog
         open={open}

@@ -104,17 +104,20 @@ async def test_every_request_is_limited_per_ip(client: AsyncClient, limits: Any)
         headers={"X-Forwarded-For": "1.2.3.4", "Origin": "http://localhost:3000"},
     )
     assert r.status_code == 429, "a made-up X-Forwarded-For doesn't reset it"
-    assert r.headers["retry-after"] == "20"
+    # 3 a minute frees one every 20 s, counted from the first request: on a
+    # busy machine (16 test processes) a second or two has already passed.
+    wait = int(r.headers["retry-after"])
+    assert 1 <= wait <= 20
     # The web app is another origin: without CORS headers (and Retry-After
     # exposed) the browser would see an opaque failure.
     assert r.headers["access-control-allow-origin"] == "http://localhost:3000"
     assert "retry-after" in r.headers["access-control-expose-headers"].lower()
     body = r.json()
     assert body["error"]["code"] == "rate_limited"
-    assert body["error"]["message"] == (
-        "Too many requests from this address. Try again in 20 seconds."
+    assert body["error"]["message"].startswith(
+        f"Too many requests from this address. Try again in {wait} second"
     )
-    assert body["error"]["details"] == {"retry_after_s": 20}
+    assert body["error"]["details"] == {"retry_after_s": wait}
     assert r.headers["x-request-id"] == body["request_id"]
     assert (await client.get("/healthz")).status_code == 200, "probes are never limited"
 

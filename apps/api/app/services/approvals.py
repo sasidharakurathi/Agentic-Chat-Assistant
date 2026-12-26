@@ -598,7 +598,8 @@ async def finished(
     notify_asker: bool = True,
 ) -> None:
     """Post how a request ended into its conversation and, for an
-    approver's request, email the asker. Never raises."""
+    approver's request, email the asker; then let the assistant carry on
+    from it (`follow_up`). Never raises."""
     try:
         if row.conversation_id is not None:
             session.add(
@@ -623,6 +624,13 @@ async def finished(
             await notify.approval_outcome(session, row, status)
     except Exception:
         log.exception("approval_outcome_post_failed", approval_id=str(row.id))
+    if row.conversation_id is not None:
+        # The assistant carries on from the outcome by itself, once nothing
+        # it asked is still waiting (`follow_up.due`). Any ending may be the
+        # last one: one withdrawn can leave others done to carry on from.
+        from app.services import follow_up
+
+        await follow_up.dispatch(row.conversation_id)
 
 
 async def unreported(session: AsyncSession, conversation_id: uuid.UUID) -> list[Approval]:
@@ -641,6 +649,16 @@ async def unreported(session: AsyncSession, conversation_id: uuid.UUID) -> list[
             )
         ).all()
     )
+
+
+async def still_open(session: AsyncSession, conversation_id: uuid.UUID) -> bool:
+    """Whether a request in the conversation is still to be decided or run."""
+    found = await session.scalar(
+        select(Approval.id)
+        .where(Approval.conversation_id == conversation_id, Approval.status.in_(OPEN))
+        .limit(1)
+    )
+    return found is not None
 
 
 async def mark_reported(session: AsyncSession, ids: list[uuid.UUID]) -> None:

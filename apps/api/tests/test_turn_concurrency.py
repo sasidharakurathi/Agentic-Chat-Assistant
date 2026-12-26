@@ -102,3 +102,6 @@ def test_the_cli_gets_a_timeout_and_no_telemetry() -> None:
     assert env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] == "1"
     assert env["DISABLE_TELEMETRY"] == "1"
     assert env["CLAUDE_CODE_SSE_PORT"] == "", "never linked to a developer's IDE"
+    assert env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] == "1", (
+        "a subagent reports back within the turn"
+    )

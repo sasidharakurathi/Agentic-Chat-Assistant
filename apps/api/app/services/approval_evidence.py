@@ -22,7 +22,8 @@ a model or spends:
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from typing import Any
 
 from sqlalchemy import func, select
@@ -32,15 +33,21 @@ from app.evals import safety
 from app.evals.gate import Baseline, regressions
 from app.models.assistant import Assistant, AssistantVersion, VersionStatus
 from app.models.conversation import Conversation, ToolCall
-from app.models.evals import EvalCaseResult, EvalRun, EvalRunStatus, EvalSuite
+from app.models.evals import EvalCase, EvalCaseResult, EvalRun, EvalRunStatus, EvalSuite
 from app.schemas.approval_evidence import (
+    CorrectionOut,
+    CorrectionsOut,
     CostForecastOut,
     FlaggedCallOut,
+    ImpactOut,
+    KindScoreOut,
+    KnowledgeChangeOut,
     SafetyOut,
     SuiteScoreOut,
     VersionEvidenceOut,
 )
 from app.services import assistants as assistants_svc
+from app.services import impact, knowledge_diff
 
 #: Expected conversations a month when the reviewer hasn't said.
 DEFAULT_PER_MONTH = 500
@@ -77,7 +84,7 @@ async def _draft_run_since(
     )
 
 
-async def _compared_with(
+async def compared_with(
     session: AsyncSession, assistant: Assistant, version: AssistantVersion
 ) -> AssistantVersion | None:
     """What this version would replace: the live one, or else the latest
@@ -98,6 +105,36 @@ async def _compared_with(
     )
 
 
+def _complete(kind: Mapping[str, Any]) -> float | None:
+    """Of a kind's cases, how many found every source they needed, over all
+    the searches their answers ran."""
+    turn = kind.get("retrieval_turn")
+    return turn.get("all_required") if isinstance(turn, Mapping) else None
+
+
+def _kinds(metrics: Mapping[str, Any], before: Mapping[str, Any] | None) -> list[KindScoreOut]:
+    now = metrics.get("by_kind") or {}
+    was = (before or {}).get("by_kind") or {}
+    out: list[KindScoreOut] = []
+    for kind, m in now.items():
+        if not isinstance(m, Mapping):
+            continue
+        prev = was.get(kind) if isinstance(was.get(kind), Mapping) else None
+        out.append(
+            KindScoreOut(
+                kind=kind,
+                cases=int(m.get("cases") or 0),
+                passed=int(m.get("passed") or 0),
+                pass_rate=m.get("pass_rate"),
+                complete_retrieval=_complete(m),
+                few=bool(m.get("few")),
+                previous_pass_rate=prev.get("pass_rate") if prev else None,
+                previous_complete_retrieval=_complete(prev) if prev else None,
+            )
+        )
+    return out
+
+
 def _score(
     suite: EvalSuite, run: EvalRun | None, ran_on: str | None, previous: EvalRun | None
 ) -> SuiteScoreOut:
@@ -106,6 +143,7 @@ def _score(
     m: dict[str, Any] = dict(run.metrics or {})
     reasons: list[str] = []
     previous_rate = None
+    before: dict[str, Any] | None = None
     if previous is not None:
         before = dict(previous.metrics or {})
         previous_rate = before.get("pass_rate")
@@ -125,6 +163,7 @@ def _score(
         pass_rate=m.get("pass_rate"),
         previous_pass_rate=previous_rate,
         regressions=reasons,
+        kinds=_kinds(m, before),
     )
 
 
@@ -209,16 +248,19 @@ async def evidence(
     session: AsyncSession, assistant: Assistant, number: int, *, per_month: int
 ) -> VersionEvidenceOut:
     version = await assistants_svc.get_version(session, assistant.id, number)
-    previous = await _compared_with(session, assistant, version)
-    suites = (
-        await session.scalars(
+    previous = await compared_with(session, assistant, version)
+    suites = [
+        s
+        for s in await session.scalars(
             select(EvalSuite)
             .where(EvalSuite.assistant_id == assistant.id)
             .order_by(EvalSuite.created_at)
         )
-    ).all()
+        if not impact.is_preview(s)
+    ]
     scorecard: list[SuiteScoreOut] = []
     run_ids: list[uuid.UUID] = []
+    runs: dict[uuid.UUID, tuple[EvalRun | None, EvalRun | None]] = {}
     on_draft = missing = 0
     for suite in suites:
         run, ran_on = await _latest_run(session, suite.id, version), "version"
@@ -230,6 +272,7 @@ async def evidence(
             run_ids.append(run.id)
             on_draft += ran_on == "draft"
         before = await _latest_run(session, suite.id, previous) if previous else None
+        runs[suite.id] = (run, before)
         scorecard.append(_score(suite, run, ran_on if run else None, before))
 
     notes: list[str] = []
@@ -254,7 +297,85 @@ async def evidence(
         safety=await _safety(session, run_ids),
         cost=await _cost(session, run_ids, per_month),
         notes=notes,
+        knowledge_changes=await _knowledge_changes(session, version, previous),
+        corrections=await _corrections(session, suites, runs),
+        impact=await _impact(session, assistant, number),
     )
 
 
-__all__ = ["DEFAULT_PER_MONTH", "SPREAD", "evidence"]
+async def _impact(session: AsyncSession, assistant: Assistant, number: int) -> ImpactOut | None:
+    """The newest answer impact preview of this version, if one was asked for."""
+    suite = await impact.latest(session, assistant.id, number)
+    if suite is None:
+        return None
+    return ImpactOut.model_validate(suite.config or {})
+
+
+async def _passes(session: AsyncSession, run: EvalRun | None) -> dict[uuid.UUID, bool]:
+    if run is None:
+        return {}
+    rows = await session.execute(
+        select(EvalCaseResult.eval_case_id, EvalCaseResult.passed).where(
+            EvalCaseResult.eval_run_id == run.id, EvalCaseResult.eval_case_id.is_not(None)
+        )
+    )
+    return {case_id: bool(passed) for case_id, passed in rows if case_id is not None}
+
+
+async def _corrections(
+    session: AsyncSession,
+    suites: Sequence[EvalSuite],
+    runs: dict[uuid.UUID, tuple[EvalRun | None, EvalRun | None]],
+) -> CorrectionsOut:
+    """Whether the answers someone corrected still hold: the test cases the
+    review queue made (`review_queue.to_case`), in this version's run of
+    their suite. One that held on the version this replaces and fails now
+    is a mistake come back."""
+    names = {s.id: s.name for s in suites}
+    cases = (
+        await session.scalars(
+            select(EvalCase).where(
+                EvalCase.suite_id.in_(list(names)),
+                EvalCase.meta["from"].as_string() == "needs_review",
+            )
+        )
+    ).all()
+    out = CorrectionsOut(cases=len(cases))
+    passes: dict[uuid.UUID, tuple[dict[uuid.UUID, bool], dict[uuid.UUID, bool]]] = {}
+    for case in cases:
+        run, before = runs.get(case.suite_id, (None, None))
+        if run is None:
+            out.not_run += 1
+            continue
+        if case.suite_id not in passes:
+            passes[case.suite_id] = (await _passes(session, run), await _passes(session, before))
+        now, then = passes[case.suite_id]
+        if case.id not in now:
+            out.not_run += 1  # added after this run
+        elif now[case.id]:
+            out.holding += 1
+        else:
+            out.failing.append(
+                CorrectionOut(
+                    question=case.input,
+                    suite_name=names[case.suite_id],
+                    run_id=run.id,
+                    held_before=then.get(case.id, False),
+                )
+            )
+    return out
+
+
+async def _knowledge_changes(
+    session: AsyncSession, version: AssistantVersion, previous: AssistantVersion | None
+) -> list[KnowledgeChangeOut]:
+    """Its knowledge against the version it would replace. A version from
+    before manifests has nothing to compare."""
+    if version.manifest is None:
+        return []
+    before = previous.manifest if previous is not None else None
+    changes = await knowledge_diff.between(session, before, version.manifest)
+    return [KnowledgeChangeOut.model_validate(asdict(c)) for c in changes]
+
+
+__all__ = ["DEFAULT_PER_MONTH", "SPREAD", "compared_with", "evidence"]

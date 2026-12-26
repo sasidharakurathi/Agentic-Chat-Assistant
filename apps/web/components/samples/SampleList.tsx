@@ -91,6 +91,17 @@ export function SampleList() {
                     ))}
                   </ul>
                 )}
+                {sample.try_asking.length > 0 && (
+                  <p className="text-small text-muted-foreground max-w-[60ch]">
+                    Try asking:{" "}
+                    {sample.try_asking.slice(0, 2).map((q, i) => (
+                      <span key={q}>
+                        {i > 0 && " or "}
+                        <q className="text-foreground">{q}</q>
+                      </span>
+                    ))}
+                  </p>
+                )}
                 {sample.needs.map((need) => (
                   <p key={need} className="text-small text-muted-foreground max-w-[60ch]">
                     Needs: {need}

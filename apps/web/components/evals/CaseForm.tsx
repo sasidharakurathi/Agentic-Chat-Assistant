@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { EvalCase, EvalCaseDraft, EvalExpected } from "@/lib/api";
+import { KIND_KEY, QUESTION_KINDS, isKind, kindOf, type QuestionKind } from "@/lib/evals";
 
 const lines = (text: string) =>
   text
@@ -58,11 +60,17 @@ export function CaseForm({
   const [refuses, setRefuses] = useState(e?.refuses ?? false);
   const [waits, setWaits] = useState(e?.expects_approval ?? false);
   const [sources, setSources] = useState((editing?.labels.relevant_sources ?? []).join("\n"));
+  const [kind, setKind] = useState<QuestionKind | "">(kindOf(editing?.metadata) ?? "");
 
   function submit(ev: FormEvent) {
     ev.preventDefault();
     if (!input.trim()) return;
+    // The author's other metadata kept as it was: saving replaces it all.
+    const metadata = Object.fromEntries(
+      Object.entries(editing?.metadata ?? {}).filter(([key]) => key !== KIND_KEY),
+    );
     onSave({
+      metadata: kind ? { ...metadata, [KIND_KEY]: kind } : metadata,
       input: input.trim(),
       follow_ups: followUps.map((s) => s.trim()).filter(Boolean),
       expected: {
@@ -211,6 +219,28 @@ export function CaseForm({
             placeholder="Refund policy"
             onChange={(ev) => setSources(ev.target.value)}
           />
+        </Field>
+        <Field
+          id={`${formId}-kind`}
+          label="Kind of question"
+          hint={
+            kind
+              ? `${QUESTION_KINDS[kind].hint} Runs report each kind on its own.`
+              : "Optional. Runs report each kind on its own, so a change that helps one kind can't hide that it hurt another."
+          }
+        >
+          <Select
+            id={`${formId}-kind`}
+            value={kind}
+            onChange={(ev) => setKind(isKind(ev.target.value) ? ev.target.value : "")}
+          >
+            <option value="">Not set</option>
+            {Object.entries(QUESTION_KINDS).map(([key, k]) => (
+              <option key={key} value={key}>
+                {k.name}
+              </option>
+            ))}
+          </Select>
         </Field>
         <div className="border-border flex flex-col gap-1 border-t pt-3">
           <Toggle label="The answer must cite a source" checked={cites} onChange={setCites} />

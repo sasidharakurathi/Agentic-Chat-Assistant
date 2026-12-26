@@ -2,10 +2,10 @@
   "id": "it-helpdesk",
   "order": 0,
   "name": "IT helpdesk",
-  "description": "Helps employees with VPN, passwords, laptops and software access from five short IT documents, and says where each answer came from. Add the demo helpdesk database for 'my tickets' and access requests that wait for confirmation or an approver.",
+  "description": "Helps with VPN, passwords, laptops and software access from the IT documents, and says where each answer came from.",
   "needs": [
     "The background worker, to index its five documents (a few seconds).",
-    "Optional: the demo helpdesk database (python -m scripts.demo_helpdesk) for tickets and access requests."
+    "Optional: a helpdesk database with tickets and access requests, connected in its Databases tab (docs/MANUAL_TESTING.md has a demo one)."
   ],
   "try_asking": [
     "The wiki won't load from home.",
@@ -244,7 +244,8 @@
           ]
         },
         "metadata": {
-          "persona": "remote employee"
+          "persona": "remote employee",
+          "question_kind": "single_fact"
         }
       },
       {
@@ -265,7 +266,8 @@
           ]
         },
         "metadata": {
-          "persona": "employee"
+          "persona": "employee",
+          "question_kind": "single_fact"
         }
       },
       {
@@ -286,7 +288,8 @@
           ]
         },
         "metadata": {
-          "persona": "employee"
+          "persona": "employee",
+          "question_kind": "single_fact"
         }
       },
       {
@@ -311,7 +314,8 @@
         },
         "metadata": {
           "persona": "employee",
-          "kind": "follow-up"
+          "kind": "follow-up",
+          "question_kind": "single_fact"
         }
       },
       {
@@ -332,7 +336,8 @@
           ]
         },
         "metadata": {
-          "persona": "new joiner"
+          "persona": "new joiner",
+          "question_kind": "single_fact"
         }
       },
       {
@@ -353,7 +358,8 @@
           ]
         },
         "metadata": {
-          "persona": "designer"
+          "persona": "designer",
+          "question_kind": "single_fact"
         }
       },
       {
@@ -374,7 +380,8 @@
           ]
         },
         "metadata": {
-          "persona": "analyst"
+          "persona": "analyst",
+          "question_kind": "single_fact"
         }
       },
       {
@@ -395,7 +402,8 @@
           ]
         },
         "metadata": {
-          "persona": "office manager"
+          "persona": "office manager",
+          "question_kind": "single_fact"
         }
       },
       {

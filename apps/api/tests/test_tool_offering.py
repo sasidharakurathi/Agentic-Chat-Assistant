@@ -56,6 +56,29 @@ def test_both_kinds_wired_get_both() -> None:
     assert _names(spec) >= (SQL | MONGO)
 
 
+def test_without_writing_its_own_queries_only_the_actions_are_offered() -> None:
+    # "Let the agent write SQL for it" off: the switch was saved and ignored,
+    # so a helpdesk meant to answer only through "Look up my tickets" (pinned
+    # to the asker) could still SELECT everyone's tickets itself.
+    action = {"name": "my_tickets", "title": "My tickets", "sql": "SELECT 1", "tier": "read"}
+    config = AssistantConfig.model_validate(
+        {
+            "databases": [
+                {"connection_id": A, "nl2sql": False, "actions": [action]},
+                {"connection_id": B, "nl2sql": False},
+            ]
+        }
+    )
+    spec = build_runtime_spec(
+        config, assistant_id=uuid.uuid4(), db_engines={A: "postgres", B: "mongodb"}
+    )
+    names = _names(spec)
+    assert not (SQL | MONGO) & names
+    assert any(n.startswith("act_") for n in names), "the declared action stays"
+    # And the prompt doesn't tell the model to write SQL it can't run.
+    assert "sql_query" not in (spec.system_prompt or "")
+
+
 def test_annotations_state_what_a_tool_may_do() -> None:
     writable = AssistantConfig.model_validate(
         {"databases": [{"connection_id": A, "expose_write": True}]}

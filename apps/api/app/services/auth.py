@@ -59,13 +59,19 @@ async def _may_register(session: AsyncSession, email: str, invite_token: str | N
     whoever merely knows that an address was invited must not be able to
     take the account before its owner does.
     """
-    # One company organisation (Phase 7b.8): after the first account, only
-    # an invite brings anyone in, whatever REGISTRATION says.
-    if settings.registration == "open" and settings.org_mode == "multi":
-        return True
-    if await session.scalar(select(User.id).limit(1)) is None:
+    if await signup_open(session):
         return True
     return await _usable_invite(session, email, invite_token) is not None
+
+
+async def signup_open(session: AsyncSession) -> bool:
+    """Whether anyone may sign up without an invite: open registration with
+    an organisation each, or the first account on a new install. One
+    company organisation (Phase 7b.8): after the first account, only an
+    invite brings anyone in, whatever REGISTRATION says."""
+    if settings.registration == "open" and settings.org_mode == "multi":
+        return True
+    return await session.scalar(select(User.id).limit(1)) is None
 
 
 async def _usable_invite(

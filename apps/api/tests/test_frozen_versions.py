@@ -72,14 +72,20 @@ async def _source(client: AsyncClient, h: dict[str, str], aid: str, name: str = 
     return str(r.json()["id"])
 
 
-async def _index(source_id: str, text: str) -> uuid.UUID:
+async def _index(source_id: str, text: str, settings: str = "cut-1") -> uuid.UUID:
     """What a (re)index leaves behind, through the same keep-or-drop step
-    the ingestion job uses: one document with one chunk."""
+    the ingestion job uses: one document with one chunk. `settings` stands
+    for `ingest.index_settings` of the draft (chunk size, context notes)."""
     checksum = f"sha-{text}"
     async with get_sessionmaker()() as s:
         source = await s.get(DataSource, uuid.UUID(source_id))
         assert source is not None
-        doc_id, _ = await ingest._drop_previous_index(s, source, checksum)
+        previous = await ingest._drop_previous_index(s, source, checksum, settings)
+        doc_id = previous.document_id
+        if previous.kept_as_is:
+            source.status = DataSourceStatus.ready
+            await s.commit()
+            return doc_id
         s.add(
             Document(
                 id=doc_id,
@@ -88,6 +94,7 @@ async def _index(source_id: str, text: str) -> uuid.UUID:
                 org_id=source.org_id,
                 title=source.name,
                 checksum=checksum,
+                index_settings=settings,
             )
         )
         await s.flush()
@@ -219,6 +226,65 @@ async def test_old_copies_are_kept_for_the_live_and_previous_versions_only(
     assert (r.status_code, r.json()["error"]["code"]) == (409, "version_drifted")
     r = await client.post(f"{API}/assistants/{aid}/versions/2/make-live", headers=org_headers)
     assert r.status_code == 200, r.text
+
+
+async def _chunk_ids(document_id: uuid.UUID) -> list[uuid.UUID]:
+    async with get_sessionmaker()() as s:
+        return list(await s.scalars(select(Chunk.id).where(Chunk.document_id == document_id)))
+
+
+async def test_a_reindex_with_other_settings_keeps_the_approved_copy(
+    client: AsyncClient, org_headers: dict[str, str]
+) -> None:
+    """Unchanged content, re-cut with the draft's new chunk size: the copy
+    v1 was approved with stays as it was, not rewritten under it. (It used
+    to be: the same id, new chunks, and no drift to say so.)"""
+    aid = await _assistant(client, org_headers, rag={"enabled": True})
+    sid = await _source(client, org_headers, aid)
+    approved = await _index(sid, "Refunds take 14 days to arrive.", settings="800-tokens")
+    await go_live(client, aid, org_headers)
+    approved_chunks = await _chunk_ids(approved)
+
+    recut = await _index(sid, "Refunds take 14 days to arrive.", settings="200-tokens")
+    assert recut != approved, "a copy of its own"
+    async with get_sessionmaker()() as s:
+        kept = await s.get(Document, approved)
+        assert kept is not None and kept.superseded_at is not None
+        v1 = await _version(aid, 1)
+        _, frozen = await manifest.frozen_for(s, v1, AssistantConfig.model_validate(v1.config))
+    assert await _chunk_ids(approved) == approved_chunks, "its chunks untouched"
+    assert frozen.documents == {approved} and frozen.drift == ()
+
+    # The next version is approved on the re-cut copy.
+    await go_live(client, aid, org_headers)
+    v2 = await _version(aid, 2)
+    assert v2.manifest is not None
+    assert [d["id"] for d in v2.manifest["knowledge"]["documents"]] == [str(recut)]
+
+
+async def test_a_reindex_with_the_same_settings_rebuilds_the_copy_as_itself(
+    client: AsyncClient, org_headers: dict[str, str]
+) -> None:
+    """Same content and settings: the same id, so citations still resolve.
+    Back to the settings a kept copy was cut with: that copy is current
+    again, exactly as approved (not rebuilt), and the one nobody approved
+    goes."""
+    aid = await _assistant(client, org_headers, rag={"enabled": True})
+    sid = await _source(client, org_headers, aid)
+    first = await _index(sid, "Policy.", settings="a")
+    assert await _index(sid, "Policy.", settings="a") == first
+    await go_live(client, aid, org_headers)
+    approved_chunks = await _chunk_ids(first)
+
+    assert await _index(sid, "Policy.", settings="a") == first, "used as it is"
+    assert await _chunk_ids(first) == approved_chunks
+    other = await _index(sid, "Policy.", settings="b")
+    assert await _index(sid, "Policy.", settings="a") == first
+    async with get_sessionmaker()() as s:
+        assert await s.get(Document, other) is None, "no version named it"
+        again = await s.get(Document, first)
+        assert again is not None and again.superseded_at is None
+    assert await _chunk_ids(first) == approved_chunks, "not rebuilt"
 
 
 async def test_a_source_the_live_version_answers_from_cannot_be_deleted(

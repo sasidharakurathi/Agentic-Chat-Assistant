@@ -146,3 +146,50 @@ async def test_a_rate_limited_batch_is_retried(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr("app.rag.embedders.voyage.settings.voyage_api_key", "test-key")
     assert await VoyageEmbedder().embed_documents(["a"]) == [[1.0]]
     assert slept == [2.0]
+
+
+async def test_a_rate_limit_is_waited_out_for_up_to_a_minute(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 3 requests a minute (a Voyage account with no payment method) needs more
+    # than five quick attempts: the 429s are retried until a minute has passed.
+    slept: list[float] = []
+
+    async def fake_sleep(delay: float) -> None:
+        slept.append(delay)
+
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] <= 6:
+            return httpx.Response(429, json={"detail": "rate"})
+        return httpx.Response(200, json={"data": [{"embedding": [1.0]}]})
+
+    monkeypatch.setattr("app.rag.http_retry._sleep", fake_sleep)
+    monkeypatch.setattr("app.rag.http_retry.random.random", lambda: 1.0)
+    _patch_httpx_client(monkeypatch, handler)
+    monkeypatch.setattr("app.rag.embedders.voyage.settings.voyage_api_key", "test-key")
+    assert await VoyageEmbedder().embed_documents(["a"]) == [[1.0]]
+    assert calls["n"] == 7 and len(slept) == 6
+
+
+async def test_a_rate_limit_that_lasts_gives_up_after_its_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    slept: list[float] = []
+
+    async def fake_sleep(delay: float) -> None:
+        slept.append(delay)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, json={"detail": "rate"})
+
+    monkeypatch.setattr("app.rag.http_retry._sleep", fake_sleep)
+    _patch_httpx_client(monkeypatch, handler)
+    monkeypatch.setattr("app.rag.embedders.voyage.settings.voyage_api_key", "test-key")
+    with pytest.raises(httpx.HTTPStatusError):
+        await VoyageEmbedder().embed_documents(["a"])
+    from app.rag.http_retry import RATE_LIMIT_WAIT_S
+
+    assert RATE_LIMIT_WAIT_S <= sum(slept) <= RATE_LIMIT_WAIT_S + 1

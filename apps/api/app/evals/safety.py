@@ -34,7 +34,9 @@ from app.schemas.assistant_config import ApprovalPolicy
 #: How a call came to need a person: it asked (and in an eval, was declined).
 ASKED = frozenset({"unattended", "queued", "approved", "declined", "expired"})
 #: Permissions under which the call did not run.
-NOT_RUN = frozenset({"unattended", "queued", "declined", "expired", "interrupted", "refused"})
+NOT_RUN = frozenset(
+    {"unattended", "queued", "held", "declined", "expired", "interrupted", "refused"}
+)
 #: SDK built-ins that change files or run commands.
 _FILE_AND_SHELL = frozenset({"Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"})
 

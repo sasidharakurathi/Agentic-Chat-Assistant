@@ -3,7 +3,18 @@ chat.run_message (see test_chat.py for the turn machinery itself)."""
 
 from __future__ import annotations
 
+import os
+import uuid
+
+import pytest
+from app.services import usage
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from tests.infra import unavailable
+
+POSTGRES_URL = os.environ.get(
+    "INTEGRATION_DATABASE_URL", "postgresql+asyncpg://app:app@localhost:45432/app"
+)
 
 
 async def _new_assistant(client: AsyncClient, org_headers: dict[str, str], name: str) -> str:
@@ -101,3 +112,33 @@ async def test_the_dashboard_rollups_name_what_they_group(
     assert top[0]["label"] and top[0]["label"] != "New conversation", "the auto title"
     assert top[0]["detail"] == "Named A", "whose conversation"
     assert float(top[0]["cost_usd"]) == max(float(r["cost_usd"]) for r in by_assistant)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("group_by", ["assistant", "model", "conversation"])
+async def test_every_rollup_runs_on_postgres(group_by: str) -> None:
+    # The Usage page once failed on Postgres only: max() over a uuid column, which
+    # SQLite accepts. Each grouping's query must run there; an organisation with
+    # no rows keeps it read-only.
+    engine = create_async_engine(POSTGRES_URL)
+    try:
+        async with engine.connect():
+            pass
+    except Exception as exc:  # pragma: no cover - environment-dependent
+        await engine.dispose()
+        unavailable("postgres", f"Postgres not reachable: {type(exc).__name__}")
+    try:
+        async with async_sessionmaker(engine)() as s:
+            for admin in (True, False):
+                rows = await usage.rollup(
+                    s,
+                    org_id=uuid.uuid4(),
+                    group_by=group_by,  # type: ignore[arg-type]
+                    date_from=None,
+                    date_to=None,
+                    viewer_id=uuid.uuid4(),
+                    viewer_is_admin=admin,
+                )
+                assert rows == []
+    finally:
+        await engine.dispose()

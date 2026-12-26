@@ -22,13 +22,17 @@ from app.api.routes import (
     handoffs,
     health,
     http_connections,
+    knowledge_requests,
+    library,
     mcp_servers,
     memories,
     meta,
     orgs,
     retention,
     review_queue,
+    schedules,
     shares,
+    spot_checks,
     two_factor,
 )
 
@@ -51,6 +55,7 @@ api_v1.include_router(handoffs.router)
 api_v1.include_router(chat.router)
 api_v1.include_router(groups.router)
 api_v1.include_router(data_sources.router)
+api_v1.include_router(knowledge_requests.router)
 api_v1.include_router(db_connections.router)
 api_v1.include_router(mcp_servers.router)
 api_v1.include_router(http_connections.router)
@@ -61,6 +66,9 @@ api_v1.include_router(alerts.router)
 api_v1.include_router(retention.router)
 api_v1.include_router(evals.router)
 api_v1.include_router(review_queue.router)
+api_v1.include_router(spot_checks.router)
+api_v1.include_router(schedules.router)
+api_v1.include_router(library.router)
 api_v1.include_router(meta.router)
 api_v1.include_router(analytics.router)
 

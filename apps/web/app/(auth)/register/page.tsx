@@ -55,7 +55,11 @@ function RegisterForm() {
     <AuthCard>
       <CardHeader>
         <h1 className="font-condensed text-h1 font-semibold">Create your account</h1>
-        <CardDescription>You&apos;ll get a personal workspace to start building.</CardDescription>
+        <CardDescription>
+          {inviteTokenFrom(next)
+            ? "You'll join the organisation that invited you."
+            : "Your account comes with an organisation to start building in."}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">

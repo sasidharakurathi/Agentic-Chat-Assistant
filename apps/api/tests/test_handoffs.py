@@ -227,7 +227,7 @@ async def test_the_email_links_to_the_conversation_and_carries_none_of_it(
     (mail,) = _mails()
     assert mail.to == CONTACT
     assert mail.subject == "pat asked for help with IT desk"
-    assert f"/assistants/{aid}/chat?c={cid}" in mail.text
+    assert f"/assistants/{aid}/chat?conversation={cid}" in mail.text
     for content in (QUESTION, ANSWER, "Still broken", summary):
         assert content not in mail.text, "no conversation content in an email"
 
@@ -294,7 +294,8 @@ async def test_a_ticket_action_is_called_as_the_person_with_the_summary(
     assert r.status_code == 201, r.text
     body = r.json()
     assert (body["status"], body["channel"]) == ("sent", "action")
-    assert "T-42" in (body["ticket_ref"] or "")
+    # The system's answer in words, not the JSON it came as.
+    assert body["ticket_ref"] == "T-42 open"
 
     (call,) = sent.calls
     assert (call["method"], call["url"]) == ("POST", f"{BASE}/tickets")
@@ -406,3 +407,29 @@ async def test_the_tool_is_offered_only_when_hand_off_is_on(client: AsyncClient)
     (result,) = [e for e in events if e.type == "tool_result"]
     assert result.status == "success" and "preview, so nobody was told" in result.output
     assert await _rows(cid) == [] and _mails() == []
+
+
+def test_a_long_conversations_summary_keeps_how_it_started() -> None:
+    # The last three asks alone missed what it was about (a wiki that won't
+    # load, then access requests and a ticket closed): the first one stays.
+    asks = ["The wiki won't load from home.", "Show my tickets", "Request Figma", "Close 12"]
+    rows = [Message(role=MessageRole.user, content=a) for a in asks]
+    summary = handoffs.summarize(
+        title="Wiki",
+        assistant_name="IT helpdesk",
+        asker="Priya",
+        note="",
+        by_assistant=False,
+        rows=rows,
+    )
+    assert "How it started: The wiki won't load from home." in summary
+    assert summary.index("How it started") < summary.index("- Show my tickets")
+    short = handoffs.summarize(
+        title="Wiki",
+        assistant_name="IT helpdesk",
+        asker="Priya",
+        note="",
+        by_assistant=False,
+        rows=rows[:3],
+    )
+    assert "How it started" not in short, "nothing left out, nothing to add"

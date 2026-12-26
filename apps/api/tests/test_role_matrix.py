@@ -255,6 +255,48 @@ ROLE_MATRIX: dict[str, str] = {
     "POST /api/v1/assistants/{assistant_id}/review-queue/{item_id}:to-case": EDITOR,
     "POST /api/v1/assistants/{assistant_id}/review-queue/{item_id}:dismiss": EDITOR,
     "GET /api/v1/conversations/{conversation_id}/export": CHAT_READER,
+    # Knowledge that stays right: owners and reviews, the approval card's
+    # impact preview, questions put to an owner, spot checks of answers.
+    "GET /api/v1/assistants/{assistant_id}/source-stewards": CHAT,
+    "PUT /api/v1/assistants/{assistant_id}/data-sources/{data_source_id}/stewardship": EDITOR,
+    # An owner may be an Employee; the service lets only them and editors.
+    "POST /api/v1/assistants/{assistant_id}/data-sources/{data_source_id}:reviewed": CHAT,
+    "POST /api/v1/assistants/{assistant_id}/versions/{number}/impact": ADMIN,
+    "GET /api/v1/assistants/{assistant_id}/knowledge-requests": EDITOR,
+    "POST /api/v1/assistants/{assistant_id}/knowledge-requests": EDITOR,
+    # The person or group asked answers, whatever their role.
+    "GET /api/v1/knowledge-requests": CHAT,
+    "POST /api/v1/knowledge-requests/{request_id}:answer": CHAT,
+    "POST /api/v1/knowledge-requests/{request_id}:decline": CHAT,
+    # The knowledge library: the Studio's. Changing an item is for whoever
+    # added it, its owner and admins (403 `not_library_manager` otherwise,
+    # after the floor); attaching one is the assistant's editors'.
+    "GET /api/v1/library": MEMBER,
+    "POST /api/v1/library": MEMBER,
+    "POST /api/v1/library/upload": MEMBER,
+    "POST /api/v1/library/google-drive": MEMBER,
+    "GET /api/v1/library/{library_item_id}": MEMBER,
+    "PATCH /api/v1/library/{library_item_id}": MEMBER,
+    "DELETE /api/v1/library/{library_item_id}": MEMBER,
+    "PUT /api/v1/library/{library_item_id}/access": MEMBER,
+    "PUT /api/v1/library/{library_item_id}/stewardship": MEMBER,
+    "POST /api/v1/library/{library_item_id}:reviewed": MEMBER,
+    "POST /api/v1/library/{library_item_id}:reindex": MEMBER,
+    "POST /api/v1/assistants/{assistant_id}/library/{library_item_id}": EDITOR,
+    # Scheduled assistants: anyone who can chat schedules for themselves; a
+    # group's is for the assistant's editors. A schedule is named by its id,
+    # and someone who may not change it is told it doesn't exist (404).
+    "GET /api/v1/schedules": CHAT,
+    "POST /api/v1/assistants/{assistant_id}/schedules": CHAT,
+    "GET /api/v1/assistants/{assistant_id}/schedules": EDITOR,
+    "PATCH /api/v1/schedules/{schedule_id}": CHAT,
+    "DELETE /api/v1/schedules/{schedule_id}": CHAT,
+    "POST /api/v1/schedules/{schedule_id}:run": CHAT,
+    # Google Drive knowledge: whether it is set up, and adding a file or folder.
+    "GET /api/v1/google-drive": MEMBER,
+    "POST /api/v1/assistants/{assistant_id}/data-sources/google-drive": EDITOR,
+    "GET /api/v1/assistants/{assistant_id}/spot-checks": EDITOR,
+    "GET /api/v1/assistants/{assistant_id}/spot-checks/failing": ADMIN,
     "POST /api/v1/conversations/{conversation_id}:interrupt": CHAT_STARTER,
     "POST /api/v1/conversations/{conversation_id}:restore": CHAT_STARTER,
     "PUT /api/v1/conversations/{conversation_id}/messages/{message_id}/feedback": CHAT_STARTER,
@@ -356,6 +398,10 @@ PASSES: dict[str, set[str]] = {
 BODIES: dict[str, Any] = {
     "POST /api/v1/approvals/{approval_id}:resolve": {"decision": "approved"},
     "PUT /api/v1/assistants/{assistant_id}/budget": {"daily_usd": 5},
+    # A library item names its organisation: the body is read before who
+    # asks is (an empty one would be a 422 whoever asked).
+    "PATCH /api/v1/library/{library_item_id}": {"name": "Renamed"},
+    "PUT /api/v1/library/{library_item_id}/access": {"everyone": True, "group_ids": []},
 }
 
 
@@ -570,6 +616,39 @@ async def _team(client: AsyncClient, tmp: Path) -> Team:
             "group_id": group.json()["id"],
             "suite_id": suite["id"],
             "case_id": detail["cases"][0]["id"],
+            # A library item the creator added.
+            "library_item_id": (
+                await made(
+                    "POST",
+                    "/library",
+                    json={"type": "text", "name": "Holidays", "text": "Diwali: 8 November."},
+                )
+            )["id"],
+            # The creator's own schedule.
+            "schedule_id": (
+                await made(
+                    "POST",
+                    f"/assistants/{aid}/schedules",
+                    json={
+                        "name": "Daily",
+                        "prompt": "Anything new?",
+                        "cadence": "daily",
+                        "at": "09:00",
+                        "timezone": "Asia/Kolkata",
+                    },
+                )
+            )["id"],
+            # A question put to the plain member.
+            "request_id": (
+                await made(
+                    "POST",
+                    f"/assistants/{aid}/knowledge-requests",
+                    json={
+                        "question": "Who approves refunds?",
+                        "asked_user_id": people["member"].user_id,
+                    },
+                )
+            )["id"],
             # A role change aimed at the plain member.
             "user_id": people["member"].user_id,
         },

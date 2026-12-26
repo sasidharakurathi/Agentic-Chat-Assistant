@@ -42,6 +42,7 @@ async def test_complete_sends_one_prompt_and_prices_the_answer(
     sent = claude_stub.body(request)
     assert (sent["model"], sent["max_tokens"]) == ("claude-haiku-4-5", 64)
     assert sent["messages"] == [{"role": "user", "content": "Question?"}]
+    assert "thinking" not in sent, "Haiku 4.5 thinks only when asked"
     assert stub.timeouts == [9.0]
     assert (done.text, done.model, done.tokens_in, done.tokens_out) == (
         "The answer.",
@@ -95,7 +96,9 @@ async def test_the_summarizer_folds_messages_into_the_previous_summary(
         [HistoryMessage("user", "It arrived broken."), HistoryMessage("assistant", "Sorry!")],
     )
     sent = claude_stub.body(stub.requests[0])
-    assert sent["model"] == resolve_model(SUMMARY_MODEL) == "claude-haiku-4-5"
+    assert sent["model"] == resolve_model(SUMMARY_MODEL) == "claude-haiku-5-5"
+    # Haiku 5.5 thinks unless told not to, and thinking counts toward max_tokens.
+    assert sent["thinking"] == {"type": "disabled"}
     prompt = claude_stub.prompt(stub.requests[0])
     assert "<summary>\n- ordered a lamp\n</summary>" in prompt
     assert '<message role="user">\nIt arrived broken.\n</message>' in prompt

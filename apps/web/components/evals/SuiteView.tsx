@@ -32,8 +32,10 @@ import {
   RUN_STATUS,
   casesToCsv,
   casesToJson,
+  QUESTION_KINDS,
   expectations,
   isActive,
+  kindOf,
   metricsOf,
   parseCasesFile,
   versionLabel,
@@ -352,6 +354,7 @@ export function SuiteView({
           <ol className="border-border border-t">
             {suite.cases.map((c, n) => {
               const asks = expectations(c.expected, c.labels);
+              const kind = kindOf(c.metadata);
               const followUps = (c as EvalCase).follow_ups ?? [];
               return (
                 <li key={c.id} className="border-border flex items-start gap-3 border-b py-2.5">
@@ -370,6 +373,7 @@ export function SuiteView({
                       </ol>
                     )}
                     <p className="text-small text-muted-foreground break-words">
+                      {kind && `Kind: ${QUESTION_KINDS[kind].name}. `}
                       {asks.length > 0 ? asks.join(". ") + "." : "Passes if the assistant answers."}
                     </p>
                   </div>

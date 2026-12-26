@@ -27,7 +27,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { name: "retry", description: "Send your last message again" },
   { name: "stop", description: "Stop the answer that is running" },
   { name: "cost", description: "Show what this conversation has cost" },
-  { name: "export", description: "Download this conversation as Markdown" },
+  { name: "export", description: "Download this conversation and its sources as Markdown" },
   { name: "memory", description: "See what this assistant remembers about you, or forget it" },
 ];
 
@@ -55,17 +55,4 @@ export function suggestCommands(raw: string): SlashCommand[] {
   if (!raw.startsWith("/") || raw.startsWith("//") || /\s/.test(raw)) return [];
   const prefix = raw.slice(1).toLowerCase();
   return SLASH_COMMANDS.filter((c) => c.name.startsWith(prefix));
-}
-
-export type ExportMessage = { role: string; content: string; created_at?: string };
-
-/** A conversation as a Markdown document, for /export. */
-export function conversationMarkdown(title: string, messages: ExportMessage[]): string {
-  const parts = [`# ${title}`, ""];
-  for (const m of messages) {
-    const who = m.role === "user" ? "You" : m.role === "assistant" ? "Assistant" : m.role;
-    const when = m.created_at ? ` (${new Date(m.created_at).toLocaleString()})` : "";
-    parts.push(`## ${who}${when}`, "", m.content.trim(), "");
-  }
-  return parts.join("\n");
 }

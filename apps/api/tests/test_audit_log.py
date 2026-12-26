@@ -194,6 +194,36 @@ AUDITED: dict[str, str] = {
     "DELETE /api/v1/eval-suites/{suite_id}/cases/{case_id}": "eval_suite.cases",
     "POST /api/v1/eval-suites/{suite_id}/runs": "eval_run.start",
     "POST /api/v1/eval-runs/{run_id}:cancel": "eval_run.cancel",
+    # Knowledge that stays right: owners and reviews, impact, questions to owners.
+    "PUT /api/v1/assistants/{assistant_id}/data-sources/{data_source_id}/stewardship": (
+        "data_source.owner_set"
+    ),
+    "POST /api/v1/assistants/{assistant_id}/data-sources/{data_source_id}:reviewed": (
+        "data_source.reviewed"
+    ),
+    "POST /api/v1/assistants/{assistant_id}/versions/{number}/impact": (
+        "assistant.version.impact_preview"
+    ),
+    "POST /api/v1/assistants/{assistant_id}/knowledge-requests": "knowledge_request.ask",
+    "POST /api/v1/knowledge-requests/{request_id}:answer": "knowledge_request.answer",
+    "POST /api/v1/knowledge-requests/{request_id}:decline": "knowledge_request.decline",
+    "POST /api/v1/assistants/{assistant_id}/data-sources/google-drive": "data_source.create",
+    # The knowledge library: the item's own records, and its copies' as sources.
+    "POST /api/v1/library": "library.create",
+    "POST /api/v1/library/upload": "library.create",
+    "POST /api/v1/library/google-drive": "library.create",
+    "PATCH /api/v1/library/{library_item_id}": "library.rename",
+    "DELETE /api/v1/library/{library_item_id}": "library.delete",
+    "PUT /api/v1/library/{library_item_id}/access": "library.access",
+    "PUT /api/v1/library/{library_item_id}/stewardship": "library.owner_set",
+    "POST /api/v1/library/{library_item_id}:reviewed": "library.reviewed",
+    "POST /api/v1/library/{library_item_id}:reindex": "data_source.reindex",
+    "POST /api/v1/assistants/{assistant_id}/library/{library_item_id}": "data_source.create",
+    # Scheduled questions: the schedule, never the question itself.
+    "POST /api/v1/assistants/{assistant_id}/schedules": "schedule.create",
+    "PATCH /api/v1/schedules/{schedule_id}": "schedule.update",
+    "DELETE /api/v1/schedules/{schedule_id}": "schedule.delete",
+    "POST /api/v1/schedules/{schedule_id}:run": "schedule.run",
 }
 
 

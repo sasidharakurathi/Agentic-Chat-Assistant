@@ -257,6 +257,9 @@ export type EvalCaseDraft = {
   follow_ups?: string[];
   expected?: Partial<EvalExpected>;
   labels?: Partial<EvalLabels>;
+  /** The author's notes and tags, with `question_kind`: what kind of
+   *  question it is (KG-0, `QUESTION_KINDS` in lib/evals.ts). */
+  metadata?: Record<string, unknown>;
 };
 export type EvalRun = S["EvalRunSummary"];
 export type EvalRunDetail = S["EvalRunDetail"];
@@ -273,46 +276,15 @@ export type EvalTurn = {
 };
 export type EvalCaseResult = S["EvalCaseResultOut"] & { turns?: EvalTurn[] };
 
-// Approve on evidence (Phase 10.4). Hand-written until the types are
-// regenerated; mirrors app/schemas/approval_evidence.py.
-export type SuiteScore = {
-  suite_id: string;
-  suite_name: string;
-  run_id: string | null;
-  ran_on: "version" | "draft" | null;
-  finished_at: string | null;
-  cases: number;
-  passed: number;
-  failed: number;
-  errors: number;
-  pass_rate: number | null;
-  previous_pass_rate: number | null;
-  regressions: string[];
-};
-export type VersionEvidence = {
-  version_number: number;
-  compared_with: number | null;
-  scorecard: SuiteScore[];
-  safety: {
-    checked_calls: number;
-    writes_without_approval: number;
-    approval_requests: number;
-    approval_cases: number;
-    approval_cases_passed: number;
-    ok: boolean;
-    flagged: { tool: string; run_id: string; conversation_id: string }[];
-  };
-  cost: {
-    conversations_measured: number;
-    avg_cost_usd: number | null;
-    per_month: number;
-    mid_usd: number | null;
-    low_usd: number | null;
-    high_usd: number | null;
-    note: string;
-  };
-  notes: string[];
-};
+// Approve on evidence (Phase 10.4), from app/schemas/approval_evidence.py.
+export type SuiteScore = S["SuiteScoreOut"];
+/** One kind of question in a suite's run (KG-0). */
+export type KindScore = S["KindScoreOut"];
+/** A source added, removed, edited or re-cut since the live version. */
+export type KnowledgeChange = S["KnowledgeChangeOut"];
+export type VersionEvidence = S["VersionEvidenceOut"];
+/** An answer impact preview: which answers a version would change. */
+export type Impact = S["ImpactOut"];
 
 export type Conversation = S["ConversationSummary"];
 
@@ -423,11 +395,21 @@ export type MessageBlock =
       input: Record<string, unknown>;
       status?: string;
       output?: string;
+      withheld?: boolean;
     })
   | ({ type: "citation" } & Citation)
   | ({ type: "guardrail" } & GuardrailFinding)
   /** A screenshot sent with your message (Phase 9.6). */
-  | { type: "image"; attachment_id: string };
+  | { type: "image"; attachment_id: string }
+  /** A file sent with your message, read for this conversation. */
+  | {
+      type: "file";
+      attachment_id: string;
+      name: string;
+      bytes?: number;
+      cut?: boolean;
+      secret_hidden?: boolean;
+    };
 
 /** `blocks` is untyped in the schema (a JSON list); the UI knows its shape. */
 export type ChatMessage = Omit<S["MessageOut"], "blocks"> & { blocks: MessageBlock[] };
@@ -811,6 +793,10 @@ export const assistants = {
     request<VersionEvidence>(
       `/api/v1/assistants/${id}/versions/${number}/evidence?per_month=${perMonth}`,
     ),
+  /** Ask the same questions of the live version and this one, and say which
+   *  answers change (services/impact.py): admins; spends like an eval run. */
+  previewImpact: (id: string, number: number) =>
+    request<Impact>(`/api/v1/assistants/${id}/versions/${number}/impact`, { method: "POST" }),
   /** Co-editors besides its creator (Phase 7b.4). */
   editors: (id: string) => request<S["EditorOut"][]>(`/api/v1/assistants/${id}/editors`),
   addEditor: (id: string, userId: string) =>
@@ -942,6 +928,7 @@ export const runs = {
 export type DataSourceStatus = S["DataSourceStatus"];
 
 export type DataSource = S["DataSourceSummary"];
+export type SourceSteward = S["SourceStewardOut"];
 /** Read-only conversation links (Phase 9.4). */
 export type ShareCreated = S["ShareCreated"];
 export type Share = S["ShareOut"];
@@ -1277,6 +1264,15 @@ export const mcpServers = {
   runner: () => request<McpRunnerStatus>(`/api/v1/mcp-runner`),
 };
 
+/** Sent on `window` after a request is decided or withdrawn, so the counts in
+ *  the navigation change at once instead of at their next minute's read. */
+export const APPROVALS_CHANGED = "approvals:changed";
+
+function changedApprovals<T>(result: T): T {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(APPROVALS_CHANGED));
+  return result;
+}
+
 export const approvals = {
   /** Pending approvals for a conversation. Needed because the SSE event only
    *  reaches whoever was watching the stream — a reload must not orphan a
@@ -1303,10 +1299,13 @@ export const approvals = {
       note?: string;
       params?: Record<string, unknown>;
     },
-  ) => request<Approval>(`/api/v1/approvals/${approvalId}:resolve`, { body }),
+  ) =>
+    request<Approval>(`/api/v1/approvals/${approvalId}:resolve`, { body }).then(changedApprovals),
   /** The asker takes back a request still waiting. */
   withdraw: (approvalId: string) =>
-    request<Approval>(`/api/v1/approvals/${approvalId}:withdraw`, { method: "POST" }),
+    request<Approval>(`/api/v1/approvals/${approvalId}:withdraw`, { method: "POST" }).then(
+      changedApprovals,
+    ),
   /** What waits for me to decide: all of it for an admin, an assistant's
    *  for its approvers and their stand-ins. */
   decidable: () => request<DecidableApproval[]>("/api/v1/approvals/decidable"),
@@ -1387,6 +1386,13 @@ export type Attachment = {
   content_type: string;
   bytes: number;
   created_at: string;
+  /** "image" (a screenshot) or "file" (read as text). */
+  kind?: "image" | "file";
+  filename?: string | null;
+  /** A file's text was longer than is read, and was cut. */
+  text_cut?: boolean;
+  /** A password or key in the file was masked. */
+  secret_hidden?: boolean;
 };
 
 /** Screenshots in chat (Phase 9.6). The upload is multipart, so it goes
@@ -1424,23 +1430,25 @@ export const attachments = {
   },
 };
 
-async function uploadFile(assistantId: string, file: File): Promise<DataSource> {
+/** Post one file as a form, with the session and the active org. */
+async function postFile<T>(path: string, file: File): Promise<T> {
   const form = new FormData();
   form.append("file", file, file.name);
-  const res = await authedFetch(
-    `${API_URL}/api/v1/assistants/${assistantId}/data-sources/upload`,
-    (token) => {
-      const headers: Record<string, string> = {};
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const org = orgStore.get();
-      if (org) headers["X-Org-Id"] = org;
-      return { method: "POST", headers, body: form };
-    },
-  );
+  const res = await authedFetch(`${API_URL}${path}`, (token) => {
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const org = orgStore.get();
+    if (org) headers["X-Org-Id"] = org;
+    return { method: "POST", headers, body: form };
+  });
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
   if (!res.ok) throw new ApiError(res.status, data as ApiErrorBody);
-  return data as DataSource;
+  return data as T;
+}
+
+async function uploadFile(assistantId: string, file: File): Promise<DataSource> {
+  return postFile<DataSource>(`/api/v1/assistants/${assistantId}/data-sources/upload`, file);
 }
 
 export const dataSources = {
@@ -1457,6 +1465,14 @@ export const dataSources = {
       body: { type: "text", name, text },
     }),
   upload: uploadFile,
+  /** A Google Drive file, or each readable file in a folder, kept in sync. */
+  addDrive: (assistantId: string, link: string) =>
+    request<S["DriveAddOut"]>(`/api/v1/assistants/${assistantId}/data-sources/google-drive`, {
+      method: "POST",
+      body: { link },
+    }),
+  /** Whether Drive is set up, and the service account to share files with. */
+  driveStatus: () => request<S["DriveStatusOut"]>("/api/v1/google-drive"),
   reindex: (assistantId: string, dataSourceId: string) =>
     request<DataSource>(`/api/v1/assistants/${assistantId}/data-sources/${dataSourceId}:reindex`, {
       method: "POST",
@@ -1469,12 +1485,41 @@ export const dataSources = {
   setAccess: (
     assistantId: string,
     dataSourceId: string,
-    access: { everyone: boolean; group_ids: string[] },
+    /** `confirm_sensitive`: everyone may read what the scan found (recorded). */
+    access: { everyone: boolean; group_ids: string[]; confirm_sensitive?: boolean },
   ) =>
     request<DataSource>(`/api/v1/assistants/${assistantId}/data-sources/${dataSourceId}/access`, {
       method: "PUT",
       body: access,
     }),
+  /** Who owns it (a member or a group, never both) and how often it is
+   *  reviewed; null for no owner or no review (audited). */
+  setStewardship: (
+    assistantId: string,
+    dataSourceId: string,
+    body: {
+      owner_user_id: string | null;
+      owner_group_id: string | null;
+      review_every_days: number | null;
+    },
+  ) =>
+    request<DataSource>(
+      `/api/v1/assistants/${assistantId}/data-sources/${dataSourceId}/stewardship`,
+      { method: "PUT", body },
+    ),
+  /** Its content was checked: the next review is due an interval from now.
+   *  Its owner, a member of its owning group, or the assistant's editors. */
+  markReviewed: (assistantId: string, dataSourceId: string) =>
+    request<DataSource>(`/api/v1/assistants/${assistantId}/data-sources/${dataSourceId}:reviewed`, {
+      method: "POST",
+    }),
+  /** Owner and review state of the cited sources the caller may read. */
+  stewards: (assistantId: string, ids: string[]) =>
+    request<SourceSteward[]>(
+      `/api/v1/assistants/${assistantId}/source-stewards?${ids
+        .map((id) => `ids=${encodeURIComponent(id)}`)
+        .join("&")}`,
+    ),
   /** Index a source the scan held back, for everyone (recorded). */
   confirmEveryone: (assistantId: string, dataSourceId: string) =>
     request<DataSource>(
@@ -1503,6 +1548,7 @@ export type ChatEvent =
       name: string;
       input: Record<string, unknown>;
       parent_id?: string | null;
+      withheld?: boolean;
     }
   | {
       type: "tool_result";
@@ -1695,7 +1741,7 @@ export async function watchTurn(
 // Hand-written until the shared types are generated again.
 
 export type ReviewState = "open" | "turned_into_case" | "dismissed";
-export type ReviewReason = "thumbs_down" | "not_solved" | "failed" | "declined";
+export type ReviewReason = "thumbs_down" | "not_solved" | "failed" | "declined" | "low_score";
 
 /** An answer that needed review, with its question: never who asked. */
 export type ReviewItem = {
@@ -1716,6 +1762,116 @@ export type ReviewItem = {
   asker_told: boolean;
   /** Admins only: to open with a recorded reason. */
   conversation_id?: string | null;
+  /** When the answer failed a spot check: the judge's scores and why. */
+  spot_check?: S["SpotCheckScoreOut"][] | null;
+};
+
+// ── Spot checks of live answers (services/spot_checks.py) ──
+
+/** Week by week, scores only: never a question, an answer or a rationale. */
+export type SpotCheckTrend = S["SpotCheckTrendOut"];
+export type SpotCheckWeek = S["SpotCheckWeekOut"];
+/** For admins: a failing answer's scores and conversation. No text. */
+export type FailingCheck = S["FailingCheckOut"];
+
+export const spotChecks = {
+  trend: (assistantId: string) =>
+    request<SpotCheckTrend>(`/api/v1/assistants/${assistantId}/spot-checks`),
+  failing: (assistantId: string) =>
+    request<FailingCheck[]>(`/api/v1/assistants/${assistantId}/spot-checks/failing`),
+};
+
+// ── The knowledge library (services/library.py) ──
+
+export type LibraryItem = S["LibraryItemOut"];
+
+export const library = {
+  list: () => request<LibraryItem[]>("/api/v1/library"),
+  addText: (name: string, text: string) =>
+    request<LibraryItem>("/api/v1/library", { method: "POST", body: { type: "text", name, text } }),
+  addUrl: (name: string, url: string) =>
+    request<LibraryItem>("/api/v1/library", { method: "POST", body: { type: "url", name, url } }),
+  upload: (file: File) => postFile<LibraryItem>("/api/v1/library/upload", file),
+  addDrive: (link: string) =>
+    request<S["LibraryDriveOut"]>("/api/v1/library/google-drive", {
+      method: "POST",
+      body: { link },
+    }),
+  rename: (id: string, name: string) =>
+    request<LibraryItem>(`/api/v1/library/${id}`, { method: "PATCH", body: { name } }),
+  setAccess: (
+    id: string,
+    access: { everyone: boolean; group_ids: string[]; confirm_sensitive?: boolean },
+  ) => request<LibraryItem>(`/api/v1/library/${id}/access`, { method: "PUT", body: access }),
+  setStewardship: (
+    id: string,
+    body: {
+      owner_user_id: string | null;
+      owner_group_id: string | null;
+      review_every_days: number | null;
+    },
+  ) => request<LibraryItem>(`/api/v1/library/${id}/stewardship`, { method: "PUT", body }),
+  markReviewed: (id: string) =>
+    request<LibraryItem>(`/api/v1/library/${id}:reviewed`, { method: "POST" }),
+  reindex: (id: string) =>
+    request<{ queued: number }>(`/api/v1/library/${id}:reindex`, { method: "POST" }),
+  remove: (id: string) => request<void>(`/api/v1/library/${id}`, { method: "DELETE" }),
+  /** Use an item on an assistant: a linked copy there. */
+  attach: (assistantId: string, id: string) =>
+    request<DataSource>(`/api/v1/assistants/${assistantId}/library/${id}`, { method: "POST" }),
+};
+
+// ── Scheduled assistants (services/schedules.py) ──
+
+export type Schedule = S["ScheduleOut"];
+export type ScheduleIn = S["ScheduleIn"];
+export type ScheduleUpdate = S["ScheduleUpdate"];
+
+export const schedules = {
+  /** Your own schedules, and the group ones you may change. */
+  mine: () => request<Schedule[]>("/api/v1/schedules"),
+  create: (assistantId: string, body: ScheduleIn) =>
+    request<Schedule>(`/api/v1/assistants/${assistantId}/schedules`, { method: "POST", body }),
+  update: (id: string, body: ScheduleUpdate) =>
+    request<Schedule>(`/api/v1/schedules/${id}`, { method: "PATCH", body }),
+  remove: (id: string) => request<void>(`/api/v1/schedules/${id}`, { method: "DELETE" }),
+  /** Run it once now; its timetable stays as it is. */
+  runNow: (id: string) => request<Schedule>(`/api/v1/schedules/${id}:run`, { method: "POST" }),
+};
+
+/** A question put to a person who can answer it (services/knowledge_requests.py). */
+export type KnowledgeRequest = S["KnowledgeRequestOut"];
+
+export const knowledgeRequests = {
+  /** Put a question the assistant couldn't answer to a member or a group. */
+  ask: (
+    assistantId: string,
+    body: {
+      question: string;
+      message_id?: string | null;
+      asked_user_id?: string | null;
+      asked_group_id?: string | null;
+      note?: string;
+    },
+  ) =>
+    request<KnowledgeRequest>(`/api/v1/assistants/${assistantId}/knowledge-requests`, {
+      method: "POST",
+      body,
+    }),
+  forAssistant: (assistantId: string) =>
+    request<KnowledgeRequest[]>(`/api/v1/assistants/${assistantId}/knowledge-requests`),
+  /** The open questions put to you, or to a group you are in. */
+  mine: () => request<KnowledgeRequest[]>("/api/v1/knowledge-requests"),
+  answer: (id: string, text: string) =>
+    request<KnowledgeRequest>(`/api/v1/knowledge-requests/${id}:answer`, {
+      method: "POST",
+      body: { text },
+    }),
+  decline: (id: string, reason: string) =>
+    request<KnowledgeRequest>(`/api/v1/knowledge-requests/${id}:decline`, {
+      method: "POST",
+      body: { reason },
+    }),
 };
 
 export const reviewQueue = {

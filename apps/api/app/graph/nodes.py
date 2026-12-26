@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.assistant_config import (
+    PLAYBOOKS_MAX,
     ApprovalMode,
     ApprovalPolicy,
     BuiltinToolKey,
@@ -21,9 +22,11 @@ from app.schemas.assistant_config import (
     MemoryConfig,
     ModelRoles,
     ModelSpec,
+    Playbook,
     RagChunking,
     RagRetrieval,
     SubagentRole,
+    check_playbooks,
 )
 
 NodeType = Literal[
@@ -124,6 +127,13 @@ class AgentNodeData(_Strict):
     #: Getting a person (Phase 9.5): assistant-wide, like the approval
     #: policy, so it rides on the agent node.
     handoff: HandoffConfig = Field(default_factory=HandoffConfig)
+    #: Procedures the agent follows (`agent.caps_playbooks`): the agent's own.
+    playbooks: list[Playbook] = Field(default_factory=list, max_length=PLAYBOOKS_MAX)
+
+    @field_validator("playbooks")
+    @classmethod
+    def _unique_playbooks(cls, v: list[Playbook]) -> list[Playbook]:
+        return check_playbooks(v)
 
 
 class MemoryNodeData(MemoryConfig):

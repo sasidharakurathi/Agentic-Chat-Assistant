@@ -83,6 +83,11 @@ class Conversation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         default=ConversationStatus.active,
     )
     cost_usd: Mapped[float] = mapped_column(Numeric(12, 6), nullable=False, default=0)
+    #: The schedule that started it (`services.schedules`); its first
+    #: message is the schedule's question, asked as this person.
+    schedule_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("schedules.id", ondelete="SET NULL"), index=True
+    )
     token_usage: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     last_message_at: Mapped[datetime | None] = mapped_column(TZDateTime())
     #: Set on the hidden conversation an eval case runs in (task 6.1). Such a

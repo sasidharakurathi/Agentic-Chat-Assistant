@@ -178,7 +178,7 @@ async def test_what_is_not_an_image_is_refused(
 ) -> None:
     cid = await _conversation(client, org_headers)
     r = await _upload(client, org_headers, cid, b"<html><script>x</script></html>", "image/png")
-    assert r.status_code == 400 and r.json()["error"]["code"] == "unsupported_image_type"
+    assert r.status_code == 400 and r.json()["error"]["code"] == "unsupported_attachment_type"
     assert store["objects"] == {}
 
 
@@ -286,15 +286,22 @@ async def test_another_conversations_screenshot_is_refused(
 
 
 async def test_at_most_four_screenshots_a_message(
-    client: AsyncClient, org_headers: dict[str, str]
+    client: AsyncClient, org_headers: dict[str, str], store: dict[str, Any]
 ) -> None:
     cid = await _conversation(client, org_headers)
     r = await client.post(
         f"{API}/conversations/{cid}/messages",
-        json={"text": "many", "attachment_ids": [str(uuid.uuid4()) for _ in range(5)]},
+        json={"text": "many", "attachment_ids": [str(uuid.uuid4()) for _ in range(8)]},
         headers=org_headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 422, "four screenshots and three files at most"
+    five = [(await _upload(client, org_headers, cid)).json()["id"] for _ in range(5)]
+    r = await client.post(
+        f"{API}/conversations/{cid}/messages",
+        json={"text": "many", "attachment_ids": five},
+        headers=org_headers,
+    )
+    assert r.status_code == 400 and r.json()["error"]["code"] == "too_many_attachments"
 
 
 # ── showing ──────────────────────────────────────────────────

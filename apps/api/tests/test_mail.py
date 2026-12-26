@@ -72,6 +72,35 @@ def test_a_name_cannot_forge_a_header_or_carry_a_link() -> None:
         Mail(to="a@example.com", subject="one\ntwo", text="", kind="test")
 
 
+def test_a_request_is_named_by_its_title_as_a_label() -> None:
+    # An action's title is an instruction ("Close a ticket"): "asks for Close
+    # a ticket" read wrong in every approver's inbox.
+    waiting = templates.approval_waiting(
+        to="kavya@example.com",
+        asker="Priya Sharma",
+        assistant_name="IT helpdesk",
+        what="Close a ticket",
+        reference="R-93D67C",
+        expires=None,
+        approval_id="a1",
+    )
+    assert waiting.subject == "IT helpdesk: Close a ticket (R-93D67C), asked by Priya Sharma"
+    assert waiting.text.startswith(
+        "Priya Sharma's request to IT helpdesk waits for a decision: Close a ticket (R-93D67C)."
+    )
+    outcome = templates.approval_outcome(
+        to="priya@example.com",
+        assistant_name="IT helpdesk",
+        what="Close a ticket",
+        reference="R-93D67C",
+        status="succeeded",
+        approval_id="a1",
+    )
+    assert outcome.text.startswith(
+        "Your request R-93D67C to IT helpdesk (Close a ticket) was approved and done."
+    )
+
+
 def test_a_message_links_only_into_the_app_and_says_so() -> None:
     m = templates.version_submitted(
         to="admin@example.com",
@@ -356,3 +385,5 @@ def test_a_dated_invite_reads_well() -> None:
         expires=datetime(2026, 10, 16, tzinfo=UTC),
     )
     assert "until 16 Oct 2026" in m.text and "https://studio.example/invites/t" in m.text
+    # The role as the app names it, not the stored value.
+    assert "on Assistant Studio as a Builder." in m.text

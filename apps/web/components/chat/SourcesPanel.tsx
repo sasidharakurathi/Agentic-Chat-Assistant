@@ -1,12 +1,13 @@
 "use client";
 
 import { ChevronRight, ExternalLink } from "lucide-react";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 
 import { failureText } from "@/components/chat/error-text";
 import { citationChipClass } from "@/components/chat/Markdown";
 import { Button } from "@/components/ui/button";
-import { dataSources, type Citation } from "@/lib/api";
+import { dataSources, type Citation, type SourceSteward } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Where in its document a passage sits, as separate plain parts: the page
@@ -52,6 +53,7 @@ export function SourcesPanel({
   onFocus?: (marker: number | null) => void;
 }) {
   const headingId = useId();
+  const stewards = useStewards(assistantId, citations);
   if (!citations.length) return null;
   return (
     <section aria-labelledby={headingId} className="flex max-w-[68ch] flex-col gap-2">
@@ -64,6 +66,7 @@ export function SourcesPanel({
             key={`${c.marker}-${c.chunk_id}`}
             citation={c}
             assistantId={assistantId}
+            steward={c.data_source_id ? stewards[c.data_source_id] : undefined}
             active={activeMarker === c.marker}
             onFocus={onFocus}
           />
@@ -73,14 +76,51 @@ export function SourcesPanel({
   );
 }
 
+/** Who owns each cited source and when it was last checked, asked once per
+ *  set of sources. A source the reader can't see, or a failed request,
+ *  simply shows no owner. */
+function useStewards(assistantId: string, citations: Citation[]): Record<string, SourceSteward> {
+  const [found, setFound] = useState<Record<string, SourceSteward>>({});
+  const ids = [
+    ...new Set(citations.map((c) => c.data_source_id).filter(Boolean)),
+  ].sort() as string[];
+  const key = ids.join(",");
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    dataSources
+      .stewards(assistantId, key.split(","))
+      .then((rows) => {
+        if (live) setFound(Object.fromEntries(rows.map((r) => [r.id, r])));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [assistantId, key]);
+  return found;
+}
+
+/** "Owned by HR, reviewed 3 Oct", in words; null when it has no owner and
+ *  was never reviewed. */
+export function stewardLabel(s: SourceSteward | undefined): string | null {
+  if (!s || (!s.owner && !s.reviewed_at)) return null;
+  const parts = [s.owner ? `Owned by ${s.owner.name}` : null];
+  if (s.review_overdue) parts.push("review overdue");
+  else if (s.reviewed_at) parts.push(`reviewed ${formatDate(s.reviewed_at)}`);
+  return parts.filter(Boolean).join(", ");
+}
+
 function SourceRow({
   citation,
   assistantId,
+  steward,
   active,
   onFocus,
 }: {
   citation: Citation;
   assistantId: string;
+  steward?: SourceSteward;
   active: boolean;
   onFocus?: (marker: number | null) => void;
 }) {
@@ -122,7 +162,10 @@ function SourceRow({
   // Pasted text has nothing to open, and an orphaned chunk (its data source
   // deleted) has nothing to resolve. Showing a dead button is worse than
   // showing none — the snippet below is the source in that case.
-  const canOpen = Boolean(citation.href || citation.data_source_id);
+  // Pasted text still names its data source, so it is told apart by its type.
+  const canOpen = Boolean(
+    citation.href || (citation.data_source_id && citation.source_type !== "text"),
+  );
 
   return (
     <li
@@ -160,6 +203,11 @@ function SourceRow({
                     {part}
                   </span>
                 ))}
+                {stewardLabel(steward) && (
+                  <span className={cn("num", steward?.review_overdue && "text-warning")}>
+                    {stewardLabel(steward)}
+                  </span>
+                )}
               </span>
             </span>
             <ChevronRight

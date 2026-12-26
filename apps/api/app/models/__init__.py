@@ -5,6 +5,7 @@ for Alembic autogenerate and ``create_all`` in tests.
 """
 
 from app.models.alert import AdminAlert
+from app.models.answer_check import AnswerCheck
 from app.models.api_token import ApiToken
 from app.models.approval import (
     Approval,
@@ -44,6 +45,8 @@ from app.models.integration import (
     McpTransport,
 )
 from app.models.invite import Invite
+from app.models.knowledge_request import KnowledgeRequest, KnowledgeRequestStatus
+from app.models.library import LibrarySource
 from app.models.mail import MailMessage, MailStatus
 from app.models.membership import Membership
 from app.models.memory import MemoryFile
@@ -53,6 +56,7 @@ from app.models.rag import Chunk, DataSource, DataSourceStatus, DataSourceType, 
 from app.models.refresh_token import RefreshToken
 from app.models.retention import Erasure, LegalHold
 from app.models.review import ReviewItem, ReviewState
+from app.models.schedule import Schedule, ScheduleAudience, ScheduleCadence
 from app.models.second_factor import UserRecoveryCode, UserSecondFactor
 from app.models.secret import Secret, SecretKind
 from app.models.usage import UsageEvent, UsageKind
@@ -62,6 +66,7 @@ from app.models.user_token import TokenPurpose, UserToken
 
 __all__ = [
     "AdminAlert",
+    "AnswerCheck",
     "ApiToken",
     "Approval",
     "ApprovalDelegation",
@@ -102,7 +107,10 @@ __all__ = [
     "HandoffStatus",
     "HttpConnection",
     "Invite",
+    "KnowledgeRequest",
+    "KnowledgeRequestStatus",
     "LegalHold",
+    "LibrarySource",
     "MailMessage",
     "MailStatus",
     "McpServer",
@@ -122,6 +130,9 @@ __all__ = [
     "ReviewState",
     "Run",
     "RunStatus",
+    "Schedule",
+    "ScheduleAudience",
+    "ScheduleCadence",
     "Secret",
     "SecretKind",
     "TokenPurpose",

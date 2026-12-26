@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +20,9 @@ from app.models.rag import Chunk, DataSource, DataSourceStatus, DataSourceType, 
 from app.queue import enqueue_ingest
 from app.schemas.data_source import ContentUrl, DataSourceSummary, IngestProgress, SourceAccess
 from app.services import audit, manifest
+
+if TYPE_CHECKING:
+    from app.services.source_reviews import Names
 from app.storage import delete_object, presigned_get_url, put_object
 from app.storage.file_types import (
     UnsupportedUpload,
@@ -38,7 +41,7 @@ NOT_QUEUED = (
 )
 
 
-async def _queue(session: AsyncSession, source: DataSource) -> None:
+async def queue_ingest(session: AsyncSession, source: DataSource) -> None:
     """Queue ingestion, or say why it isn't happening.
 
     `enqueue_ingest` used to swallow a queue outage with a log line, leaving
@@ -85,7 +88,7 @@ async def create_url(
         ip=ip,
     )
     await session.commit()
-    await _queue(session, source)
+    await queue_ingest(session, source)
     return source
 
 
@@ -122,7 +125,7 @@ async def create_text(
         ip=ip,
     )
     await session.commit()
-    await _queue(session, source)
+    await queue_ingest(session, source)
     return source
 
 
@@ -176,7 +179,7 @@ async def create_upload(
         ip=ip,
     )
     await session.commit()
-    await _queue(session, source)
+    await queue_ingest(session, source)
     return source
 
 
@@ -236,11 +239,16 @@ def to_summary(
     source: DataSource,
     counts: tuple[int, int] | None = None,
     live: dict[str, Any] | None = None,
+    names: Names | None = None,
 ) -> DataSourceSummary:
+    """`names`: its owner's and last reviewer's (`source_reviews.names_for`)."""
     docs, chunks = counts or (0, 0)
     update: dict[str, Any] = {"document_count": docs, "chunk_count": chunks}
     if live is not None and source.status == DataSourceStatus.processing:
         update["progress"] = IngestProgress.model_validate(live)
+    if names is not None:
+        update["owner"] = names.owners.get(source.id)
+        update["reviewed_by_name"] = names.reviewers.get(source.id)
     return DataSourceSummary.model_validate(source).model_copy(update=update)
 
 
@@ -272,12 +280,49 @@ async def reindex(
         ip=ip,
     )
     await session.commit()
-    await _queue(session, source)
+    await queue_ingest(session, source)
     return source
 
 
 def _access(source: DataSource) -> dict[str, Any]:
     return {"everyone": source.everyone, "group_ids": sorted(source.group_ids or [])}
+
+
+def unconfirmed_scan(source: DataSource) -> dict[str, Any] | None:
+    """What the scan of its indexed content flagged that nobody has
+    confirmed everyone may read, or None. A source restricted to groups is
+    indexed even when flagged (only one open to everyone is held back), so
+    this is what stands between it and everyone later."""
+    scanned = (source.ingest_report or {}).get("sensitive") or {}
+    if not scanned.get("reason"):
+        return None
+    if source.sensitive_confirmed_checksum == scanned.get("checksum", ""):
+        return None
+    return dict(scanned)
+
+
+async def _confirm_scan(
+    session: AsyncSession,
+    source: DataSource,
+    scanned: dict[str, Any],
+    *,
+    user_id: uuid.UUID,
+    ip: str | None,
+) -> None:
+    """Its builder confirms everyone may read what the scan found: recorded
+    with what was found, for this content only (new content is asked about
+    again)."""
+    source.sensitive_confirmed_checksum = scanned.get("checksum", "")
+    await audit.record(
+        session,
+        action="data_source.sensitive_confirmed",
+        org_id=source.org_id,
+        actor_user_id=user_id,
+        target_type="data_source",
+        target_id=source.id,
+        meta={"counts": scanned.get("counts") or {}, "reason": scanned.get("reason") or ""},
+        ip=ip,
+    )
 
 
 async def set_access(
@@ -290,7 +335,10 @@ async def set_access(
 ) -> DataSource:
     """Who may read it (Phase 9.4). Any change bumps the access epoch, so
     conversations on it start fresh; a source held back by the scan is
-    indexed once it is no longer everyone's."""
+    indexed once it is no longer everyone's. One the scan flagged becomes
+    everyone's only with the same confirmation a held source needs: it used
+    to take a plain access change, with no confirmation and no record of
+    what was found."""
     from app.models.group import Group
     from app.services import knowledge_access
 
@@ -308,12 +356,22 @@ async def set_access(
             raise BadRequest(
                 f"{len(unknown)} of those groups aren't in this organisation", code="unknown_group"
             )
+    scanned = unconfirmed_scan(source) if body.everyone and not source.everyone else None
+    if scanned is not None and not body.confirm_sensitive:
+        raise Conflict(
+            f"Everyone could read it, and the scan found that {scanned['reason']}. "
+            "Confirm everyone may read it, or keep it to groups.",
+            code="sensitive_not_confirmed",
+            details={"reason": scanned["reason"], "counts": scanned.get("counts") or {}},
+        )
     before = _access(source)
     source.everyone = body.everyone
     source.group_ids = [] if body.everyone else wanted
     after = _access(source)
     if after == before:
         return source
+    if scanned is not None:
+        await _confirm_scan(session, source, scanned, user_id=user_id, ip=ip)
     await knowledge_access.bump_epoch(session, source.org_id)
     await audit.record(
         session,
@@ -330,7 +388,7 @@ async def set_access(
         source.status = DataSourceStatus.pending
     await session.commit()
     if held:
-        await _queue(session, source)
+        await queue_ingest(session, source)
     await session.refresh(source)
     return source
 
@@ -344,20 +402,10 @@ async def confirm_everyone(
     scanned = (source.ingest_report or {}).get("sensitive") or {}
     if source.status is not DataSourceStatus.held or not scanned.get("checksum"):
         raise BadRequest("This source isn't waiting for a decision", code="not_held")
-    source.sensitive_confirmed_checksum = scanned["checksum"]
+    await _confirm_scan(session, source, scanned, user_id=user_id, ip=ip)
     source.status = DataSourceStatus.pending
-    await audit.record(
-        session,
-        action="data_source.sensitive_confirmed",
-        org_id=source.org_id,
-        actor_user_id=user_id,
-        target_type="data_source",
-        target_id=source.id,
-        meta={"counts": scanned.get("counts") or {}, "reason": scanned.get("reason") or ""},
-        ip=ip,
-    )
     await session.commit()
-    await _queue(session, source)
+    await queue_ingest(session, source)
     await session.refresh(source)
     return source
 
@@ -383,7 +431,8 @@ async def delete(
             code="source_in_use",
             details={"versions": using},
         )
-    if source.object_key:
+    # A library copy's file is the library item's (`services.library`).
+    if source.object_key and source.library_source_id is None:
         await delete_object(source.object_key)
     await audit.record(
         session,

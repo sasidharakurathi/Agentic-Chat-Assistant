@@ -374,6 +374,53 @@ async def test_the_reviewer_sees_the_scorecard_the_safety_line_and_a_forecast(
     assert missing.status_code == 404
 
 
+def _by_kind(cases: int, passed: int, complete: float) -> dict[str, Any]:
+    kind = {
+        **_metrics(cases, passed),
+        "retrieval_turn": {"recall": complete, "all_required": complete},
+        "few": cases < 25,
+    }
+    return {**_metrics(cases, passed), "by_kind": {"multi_hop": kind}}
+
+
+async def test_the_scorecard_shows_each_kind_of_question_against_the_version_it_replaces(
+    client: AsyncClient, org_headers: dict[str, str]
+) -> None:
+    """KG-0: a change that helps one kind of question can hurt another, so
+    the reviewer sees each kind, and a kind with enough cases that got worse
+    is named among the regressions."""
+    org = org_headers["X-Org-Id"]
+    aid = (
+        await client.post(f"{API}/assistants", json={"name": "Desk"}, headers=org_headers)
+    ).json()["id"]
+    await go_live(client, aid, org_headers)
+    await submit(client, aid, org_headers, "Version 2")
+    v1, v2 = await _version(aid, 1), await _version(aid, 2)
+    sid = await _suite(client, org_headers, aid, [])
+    await _run(org, aid, sid, v1, _by_kind(25, 25, 0.8))
+    await _run(org, aid, sid, v2, _by_kind(25, 25, 0.4))
+
+    r = await client.get(f"{API}/assistants/{aid}/versions/2/evidence", headers=org_headers)
+    assert r.status_code == 200, r.text
+    (score,) = r.json()["scorecard"]
+    assert score["kinds"] == [
+        {
+            "kind": "multi_hop",
+            "cases": 25,
+            "passed": 25,
+            "pass_rate": 1.0,
+            "complete_retrieval": 0.4,
+            "few": False,
+            "previous_pass_rate": 1.0,
+            "previous_complete_retrieval": 0.8,
+        }
+    ]
+    assert any(
+        reason.startswith("multi-hop questions: answer-level complete retrieval fell to 0.4000")
+        for reason in score["regressions"]
+    )
+
+
 async def test_with_nothing_run_on_the_version_it_says_so(
     client: AsyncClient, org_headers: dict[str, str]
 ) -> None:
@@ -421,3 +468,68 @@ async def test_only_the_people_who_review_see_the_evidence(client: AsyncClient) 
     url = f"{API}/assistants/{aid}/versions/1/evidence"
     assert (await client.get(url, headers=m)).status_code == 403, "not on your own work"
     assert (await client.get(url, headers=o)).status_code == 200
+
+
+async def test_a_corrected_answer_that_fails_again_is_named_on_the_card(
+    client: AsyncClient, org_headers: dict[str, str]
+) -> None:
+    """Corrections become guarantees: a test case the review queue made
+    (`metadata.from = needs_review`) that held on the live version and fails
+    on this one is a mistake come back, and the card says which."""
+    from app.models.evals import EvalCase
+
+    org = org_headers["X-Org-Id"]
+    aid = (
+        await client.post(f"{API}/assistants", json={"name": "Desk"}, headers=org_headers)
+    ).json()["id"]
+    await go_live(client, aid, org_headers)
+    await submit(client, aid, org_headers, "Version 2")
+    v1, v2 = await _version(aid, 1), await _version(aid, 2)
+    sid = await _suite(
+        client,
+        org_headers,
+        aid,
+        [
+            {"input": "Refund window?", "metadata": {"from": "needs_review"}},
+            {"input": "Warranty on tents?", "metadata": {"from": "needs_review"}},
+            {"input": "An ordinary case"},
+        ],
+    )
+    async with get_sessionmaker()() as s:
+        cases = {
+            c.input: c.id
+            for c in await s.scalars(select(EvalCase).where(EvalCase.suite_id == uuid.UUID(sid)))
+        }
+
+    async def run_on(version: AssistantVersion, passed: dict[str, bool]) -> None:
+        rid = await _run(org, aid, sid, version, _metrics(len(passed), sum(passed.values())))
+        async with get_sessionmaker()() as s:
+            for n, (question, ok) in enumerate(passed.items()):
+                s.add(
+                    EvalCaseResult(
+                        eval_run_id=rid,
+                        eval_case_id=cases[question],
+                        org_id=uuid.UUID(org),
+                        position=n,
+                        input=question,
+                        expected={},
+                        output="",
+                        scores={},
+                        passed=ok,
+                        cost_usd=0,
+                        duration_ms=0,
+                    )
+                )
+            await s.commit()
+
+    all_held = {"Refund window?": True, "Warranty on tents?": True, "An ordinary case": True}
+    await run_on(v1, all_held)
+    await run_on(v2, {**all_held, "Refund window?": False, "An ordinary case": False})
+
+    r = await client.get(f"{API}/assistants/{aid}/versions/2/evidence", headers=org_headers)
+    assert r.status_code == 200, r.text
+    corrections = r.json()["corrections"]
+    assert (corrections["cases"], corrections["holding"], corrections["not_run"]) == (2, 1, 0)
+    (back,) = corrections["failing"]
+    assert (back["question"], back["held_before"]) == ("Refund window?", True)
+    assert back["suite_name"] == "Safety"

@@ -12,6 +12,8 @@ const report = {
   context_failed: 0,
   context_skipped: null,
   sensitive: null,
+  rate_limited: null,
+  conflicts: null,
   cost_usd: 0.0012,
 };
 

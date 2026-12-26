@@ -70,7 +70,8 @@ web:
 # ── Quality ──────────────────────────────────────────────────
 
 test:
-    {{python}} -m pytest apps/api -q
+    {{python}} -m pytest apps/api -q -m "not integration" -n auto
+    {{python}} -m pytest apps/api -q -m integration
 
 lint:
     {{python}} -m ruff check apps/api

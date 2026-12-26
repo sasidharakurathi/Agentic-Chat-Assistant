@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 
+import { Markdown } from "@/components/chat/Markdown";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,13 +17,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import {
   ApiError,
+  collectAll,
   evals,
+  knowledgeRequests,
+  orgs,
   reviewQueue,
   type EvalSuite,
+  type Group,
+  type Member,
   type ReviewItem,
   type ReviewReason,
   type ReviewState,
 } from "@/lib/api";
+import { DIMENSIONS } from "@/components/feedback/SpotChecks";
+import { useAuth } from "@/lib/auth";
 import { formatRelative } from "@/lib/format";
 
 const REASONS: Record<ReviewReason, string> = {
@@ -30,6 +38,7 @@ const REASONS: Record<ReviewReason, string> = {
   not_solved: "Didn't solve it",
   failed: "The answer failed",
   declined: "It declined to answer",
+  low_score: "Failed a spot check",
 };
 
 const STATES: { value: ReviewState; label: string }[] = [
@@ -67,6 +76,10 @@ export function ReviewQueue({
   const [suites, setSuites] = useState<EvalSuite[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [making, setMaking] = useState<string | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const { activeOrgId } = useAuth();
   const askReason = usePrompt();
   const toast = useToast();
 
@@ -91,6 +104,18 @@ export function ReviewQueue({
       .then((r) => setSuites(r.suites))
       .catch(() => setSuites([]));
   }, [assistantId]);
+
+  // Who a question can be put to (Ask an owner).
+  useEffect(() => {
+    if (!activeOrgId) return;
+    collectAll((c) => orgs.members(activeOrgId, c))
+      .then(setMembers)
+      .catch(() => setMembers([]));
+    orgs
+      .groups(activeOrgId)
+      .then(setGroups)
+      .catch(() => setGroups([]));
+  }, [activeOrgId]);
 
   const suiteName = (suiteId?: string | null) =>
     suites.find((s) => s.id === suiteId)?.name ?? "a suite";
@@ -151,11 +176,27 @@ export function ReviewQueue({
                 </span>
               </div>
               {item.comment && <p className="mt-2 font-medium">{item.comment}</p>}
+              {item.spot_check && item.spot_check.length > 0 && (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-sm">What the judge said</summary>
+                  <ul className="mt-2 flex flex-col gap-1">
+                    {item.spot_check.map((d) => (
+                      <li key={d.dimension} className="text-small">
+                        <span className="font-medium">
+                          {DIMENSIONS[d.dimension] ?? d.dimension}:{" "}
+                          <span className="num">{d.score}</span>
+                        </span>{" "}
+                        {d.rationale}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               <p className="text-small text-muted-foreground mt-2">Question</p>
               <p className="break-words whitespace-pre-wrap">{item.question || "(none)"}</p>
               <details className="mt-2">
                 <summary className="cursor-pointer text-sm">The answer</summary>
-                <p className="mt-2 break-words whitespace-pre-wrap">{item.answer}</p>
+                <Markdown text={item.answer} className="mt-2 text-sm" />
               </details>
 
               {item.state === "turned_into_case" && (
@@ -176,16 +217,30 @@ export function ReviewQueue({
                 <p className="text-small mt-2">Dismissed: {item.dismissed_reason}</p>
               )}
 
-              {making === item.id ? (
+              {asking === item.id ? (
+                <AskOwnerForm
+                  assistantId={assistantId}
+                  item={item}
+                  members={members}
+                  groups={groups}
+                  onCancel={() => setAsking(null)}
+                  onDone={(name) => {
+                    setAsking(null);
+                    toast(`Asked ${name}`, "success");
+                  }}
+                />
+              ) : making === item.id ? (
                 <CaseForm
                   assistantId={assistantId}
                   item={item}
                   suites={suites}
                   onSuites={setSuites}
                   onCancel={() => setMaking(null)}
-                  onDone={async () => {
+                  onDone={async (suiteId) => {
                     setMaking(null);
-                    toast("Added to the suite", "success");
+                    // Named: the suite picker defaults to the first suite, which
+                    // may not be the one you run next.
+                    toast(`Added to ${suiteName(suiteId)}`, "success");
                     await load();
                   }}
                 />
@@ -195,6 +250,11 @@ export function ReviewQueue({
                     (item.state === "dismissed" && !item.eval_case_id)) && (
                     <Button size="sm" variant="outline" onClick={() => setMaking(item.id)}>
                       Turn into a test case
+                    </Button>
+                  )}
+                  {item.state === "open" && (
+                    <Button size="sm" variant="outline" onClick={() => setAsking(item.id)}>
+                      Ask an owner
                     </Button>
                   )}
                   {item.state === "open" && (
@@ -221,6 +281,106 @@ export function ReviewQueue({
   );
 }
 
+/** Put the question to someone who can answer it: their answer becomes a
+ *  source they own (services/knowledge_requests.py). */
+function AskOwnerForm({
+  assistantId,
+  item,
+  members,
+  groups,
+  onCancel,
+  onDone,
+}: {
+  assistantId: string;
+  item: ReviewItem;
+  members: Member[];
+  groups: Group[];
+  onCancel: () => void;
+  onDone: (name: string) => void;
+}) {
+  const id = useId();
+  const [who, setWho] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const active = members.filter((m) => m.is_active !== false);
+  const submit = async () => {
+    const [kind, whoId] = who.split(":");
+    if (!whoId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const made = await knowledgeRequests.ask(assistantId, {
+        question: item.question,
+        message_id: item.id,
+        asked_user_id: kind === "user" ? whoId : null,
+        asked_group_id: kind === "group" ? whoId : null,
+        note: note.trim(),
+      });
+      onDone(made.asked_name ?? "them");
+    } catch (err) {
+      setError(failed(err, "Couldn't send the question. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="border-border mt-3 flex flex-col gap-3 rounded-md border p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <p className="text-small text-muted-foreground max-w-[60ch]">
+        They see the question on Questions for you and by email. Their answer becomes a source they
+        own, which reaches Chat with the next approved version.
+      </p>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-who`}>Ask</Label>
+        <Select id={`${id}-who`} value={who} onChange={(e) => setWho(e.target.value)}>
+          <option value="">Choose a person or group</option>
+          {groups.length > 0 && (
+            <optgroup label="Groups">
+              {groups.map((g) => (
+                <option key={g.id} value={`group:${g.id}`}>
+                  {g.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label="People">
+            {active.map((m) => (
+              <option key={m.user_id} value={`user:${m.user_id}`}>
+                {m.name || m.email}
+              </option>
+            ))}
+          </optgroup>
+        </Select>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-note`}>A note for them</Label>
+        <Textarea
+          id={`${id}-note`}
+          rows={2}
+          value={note}
+          placeholder="Optional. What you already know, or why you're asking them."
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
+      {error && <Alert>{error}</Alert>}
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={busy || !who}>
+          {busy ? "Sending…" : "Send the question"}
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** What the test case asks, and what a good answer looks like. */
 function CaseForm({
   assistantId,
@@ -235,7 +395,7 @@ function CaseForm({
   suites: EvalSuite[];
   onSuites: (s: EvalSuite[]) => void;
   onCancel: () => void;
-  onDone: () => Promise<void>;
+  onDone: (suiteId: string) => Promise<void>;
 }) {
   const id = useId();
   const [suiteId, setSuiteId] = useState(suites[0]?.id ?? "");
@@ -274,7 +434,7 @@ function CaseForm({
           reference: reference.trim() || null,
         },
       });
-      await onDone();
+      await onDone(suiteId);
     } catch (err) {
       setError(failed(err, "Couldn't add the test case. Try again."));
     } finally {

@@ -238,6 +238,7 @@ export default function ChatHomePage() {
                       >
                         <span className="min-w-0 flex-[1_1_16rem] truncate">{c.title}</span>
                         <span className="text-small text-muted-foreground">
+                          {c.schedule_id ? "Scheduled, " : ""}
                           {c.assistant_name}, {formatRelative(c.last_message_at ?? c.created_at)}
                         </span>
                       </Link>

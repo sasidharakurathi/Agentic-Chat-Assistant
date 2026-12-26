@@ -156,13 +156,23 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     setError(null);
     try {
       const c = await conversations.create(id, undefined, mode);
+      // A new conversation is on the live version. If that isn't the one this
+      // page loaded with, a newer version went live meanwhile: refresh, or the
+      // "This assistant has been updated" note shows on a brand-new conversation.
+      if (
+        !previewing &&
+        c.assistant_version_id &&
+        c.assistant_version_id !== assistant?.current_version_id
+      ) {
+        await chat.assistant(id).then(setAssistant, () => {});
+      }
       setRows((r) => [c, ...r]);
       setActive(c.id);
       setListOpen(false);
     } catch (err) {
       setError(failureText("Couldn't start a new conversation.", err));
     }
-  }, [id, mode]);
+  }, [id, mode, previewing, assistant?.current_version_id]);
 
   const confirm = useConfirm();
   const askTitle = usePrompt();
@@ -285,6 +295,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   const list = (headerAction?: ReactNode) => (
     <ConversationList
       headerAction={headerAction}
+      back={employee ? { href: "/chat", label: "Chat" } : undefined}
       assistantId={id}
       name={name}
       rows={rows}

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +25,7 @@ from app.models.approval import Approval, ApproverNotice
 from app.models.assistant import Assistant, AssistantVersion
 from app.models.enums import MemberRole
 from app.models.membership import Membership
+from app.models.rag import DataSource
 from app.models.user import User
 from app.services import mail, org_settings
 
@@ -270,6 +272,68 @@ async def approval_outcome(session: AsyncSession, approval: Approval, status: st
 
 #: The public name for the needs-review sweep (Phase 10.3).
 active_member = _active_member
+
+
+async def source_review_due(
+    session: AsyncSession, source: DataSource, people: list[User], due: datetime
+) -> None:
+    """Tell a source's owners its review is due (`source_reviews.notify_due`)."""
+    assistant = await session.get(Assistant, source.assistant_id)
+    if assistant is None:
+        return
+    for person in people:
+        await mail.send(
+            templates.source_review_due(
+                to=person.email,
+                source_name=source.name,
+                assistant_name=assistant.name,
+                due=due,
+                assistant_id=str(assistant.id),
+            ),
+            org_id=source.org_id,
+        )
+
+
+async def library_review_due(item: Any, people: list[User], due: datetime) -> None:
+    """Tell a library item's owners its review is due (`library.notify_due`)."""
+    for person in people:
+        await mail.send(
+            templates.library_review_due(to=person.email, item_name=item.name, due=due),
+            org_id=item.org_id,
+        )
+
+
+async def knowledge_request(session: AsyncSession, assistant: Assistant, request: Any) -> None:
+    """Tell whoever a question was put to (`services.knowledge_requests`)."""
+    from app.services import knowledge_requests
+
+    asker = await session.get(User, request.asked_by) if request.asked_by else None
+    for person in await knowledge_requests.people(session, request):
+        await mail.send(
+            templates.knowledge_request(
+                to=person.email,
+                assistant_name=assistant.name,
+                asker=(asker.name or asker.email) if asker else "A builder",
+            ),
+            org_id=assistant.org_id,
+        )
+
+
+async def schedule_ready(
+    session: AsyncSession, user: User, assistant: Assistant, schedule: Any, conversation_id: Any
+) -> None:
+    """Tell a schedule's recipient their update is ready: the assistant, the
+    schedule's name and a link. Never the question or the answer."""
+    await mail.send(
+        templates.schedule_ready(
+            to=user.email,
+            assistant_name=assistant.name,
+            schedule_name=schedule.name,
+            assistant_id=str(assistant.id),
+            conversation_id=str(conversation_id),
+        ),
+        org_id=assistant.org_id,
+    )
 
 
 async def reported_fixed(user: User, assistant: Assistant, number: int) -> bool:

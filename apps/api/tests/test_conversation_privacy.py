@@ -219,3 +219,16 @@ async def test_renaming_records_no_title(client: AsyncClient, team: Team) -> Non
     async with get_sessionmaker()() as s:
         meta = await s.scalar(select(AuditLog.meta).where(AuditLog.action == "conversation.rename"))
     assert meta == {"from_length": 18, "to_length": 3}
+
+
+def test_the_read_lock_key_is_a_signed_64_bit_number() -> None:
+    # pg_advisory_xact_lock takes a bigint; the key folds two uuids into one.
+    import uuid
+
+    from app.services.conversation_reads import _lock_key
+
+    for _ in range(200):
+        a, b = uuid.uuid4(), uuid.uuid4()
+        k = _lock_key(a.int ^ b.int)
+        assert -(1 << 63) <= k < (1 << 63)
+        assert k == _lock_key(b.int ^ a.int), "the same admin and conversation, the same lock"

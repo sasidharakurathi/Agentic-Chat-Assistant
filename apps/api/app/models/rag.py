@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text, func
@@ -26,6 +26,8 @@ class DataSourceType(enum.StrEnum):
     file = "file"
     url = "url"
     text = "text"
+    #: A file in Google Drive, kept in sync (`services.drive_sources`).
+    google_drive = "google_drive"
 
 
 class DataSourceStatus(enum.StrEnum):
@@ -84,6 +86,56 @@ class DataSource(UUIDPrimaryKeyMixin, Base):
     #: The content its builder confirmed everyone may read despite the scan
     #: (`rag.sensitivity`): new content is scanned and asked about again.
     sensitive_confirmed_checksum: Mapped[str | None] = mapped_column(String(128))
+    #: Who answers for what it says: a member, or a group, never both
+    #: (`services.source_reviews`). Shown on the Sources list and on every
+    #: citation, so an employee knows whose word an answer rests on.
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    owner_group_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("groups.id", ondelete="SET NULL")
+    )
+    #: How often its content should be checked; None for never. A review is
+    #: due that many days after the last one (or the last index).
+    review_every_days: Mapped[int | None] = mapped_column(Integer)
+    reviewed_at: Mapped[datetime | None] = mapped_column(TZDateTime())
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    #: When the owner was last told a review is due: once a cycle.
+    review_notified_at: Mapped[datetime | None] = mapped_column(TZDateTime())
+    #: The library item this is a linked copy of (`services.library`): its
+    #: content, access, owner and review come from the item and are changed
+    #: there. Null for an assistant's own source.
+    library_source_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("library_sources.id", ondelete="SET NULL"), index=True
+    )
+
+    @property
+    def drive_synced_at(self) -> datetime | None:
+        """When the Drive sync last found its file (`services.drive_sources`)."""
+        raw = (self.config or {}).get("drive_checked_at")
+        if not raw:
+            return None
+        try:
+            return datetime.fromisoformat(str(raw))
+        except ValueError:
+            return None
+
+    @property
+    def review_due(self) -> datetime | None:
+        """When its next review is due: an interval after the last review,
+        or after the last index if it was never reviewed. None without an
+        interval."""
+        if not self.review_every_days:
+            return None
+        since = self.reviewed_at or self.indexed_at or self.created_at
+        return since + timedelta(days=self.review_every_days) if since else None
+
+    @property
+    def review_overdue(self) -> bool:
+        due = self.review_due
+        return due is not None and datetime.now(UTC) >= due
 
 
 class Document(UUIDPrimaryKeyMixin, Base):
@@ -104,6 +156,11 @@ class Document(UUIDPrimaryKeyMixin, Base):
     page_count: Mapped[int | None] = mapped_column(Integer)
     token_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     checksum: Mapped[str | None] = mapped_column(String(128))
+    #: A digest of the settings it was cut with: chunk size, overlap and
+    #: contextual notes (`ingest.index_settings`). Part of its id, so a
+    #: reindex with other settings makes a new copy and the one a version
+    #: was approved with is kept as it was. Null for one indexed before.
+    index_settings: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(
         TZDateTime(), server_default=func.now(), nullable=False
     )

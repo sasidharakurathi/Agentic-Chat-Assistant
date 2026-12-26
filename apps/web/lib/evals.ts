@@ -24,6 +24,7 @@ export const CSV_COLUMNS = [
   "refuses",
   "expects_approval",
   "relevant_sources",
+  "question_kind",
 ] as const;
 
 export type ParsedCases = { cases: EvalCaseDraft[]; problems: string[] };
@@ -91,9 +92,12 @@ function fromCsv(text: string): ParsedCases {
     }
     // Phase 9.8: only when there are some, so older files read as they did.
     const followUps = list(get("follow_ups"));
+    const kind = (get("question_kind") ?? "").trim();
+    if (kind && !isKind(kind)) problems.push(unknownKind(`Row ${n + 2}`, kind));
     cases.push({
       input,
       ...(followUps.length ? { follow_ups: followUps } : {}),
+      ...(isKind(kind) ? { metadata: { [KIND_KEY]: kind } } : {}),
       expected: {
         reference: get("reference")?.trim() || null,
         contains: list(get("contains")),
@@ -143,9 +147,21 @@ function fromJson(text: string): ParsedCases {
     const followUps = strings(r.follow_ups)
       .map((s) => s.trim())
       .filter(Boolean);
+    // The author's metadata as exported, and the kind there or at the top.
+    const meta =
+      r.metadata && typeof r.metadata === "object" && !Array.isArray(r.metadata)
+        ? { ...(r.metadata as Record<string, unknown>) }
+        : {};
+    const kind = meta[KIND_KEY] ?? r[KIND_KEY];
+    delete meta[KIND_KEY];
+    if (kind != null && kind !== "" && !isKind(kind)) {
+      problems.push(unknownKind(`Case ${n + 1}`, String(kind)));
+    }
+    if (isKind(kind)) meta[KIND_KEY] = kind;
     cases.push({
       input,
       ...(followUps.length ? { follow_ups: followUps } : {}),
+      ...(Object.keys(meta).length ? { metadata: meta } : {}),
       expected: {
         reference: typeof e.reference === "string" && e.reference.trim() ? e.reference : null,
         contains: strings(e.contains),
@@ -196,6 +212,7 @@ export function casesToCsv(cases: EvalCaseDraft[]): string {
       refuses: e.refuses ? "yes" : "",
       expects_approval: e.expects_approval ? "yes" : "",
       relevant_sources: (c.labels?.relevant_sources ?? []).join(" | "),
+      question_kind: kindOf(c.metadata) ?? "",
     };
     return CSV_COLUMNS.map((col) => csvCell(cells[col])).join(",");
   });
@@ -209,8 +226,77 @@ export function casesToJson(cases: EvalCaseDraft[]): string {
     follow_ups: c.follow_ups ?? [],
     expected: c.expected ?? {},
     labels: c.labels ?? {},
+    metadata: c.metadata ?? {},
   }));
   return JSON.stringify({ cases: out }, null, 2) + "\n";
+}
+
+// ── kinds of question (KG-0) ─────────────────────────────────
+
+/** Where a case keeps its kind of question. Not "kind": authors already
+ *  tag cases with that, freely (mirrors `QUESTION_KIND_KEY`). */
+export const KIND_KEY = "question_kind";
+
+/** What kind of question a case asks, kept in its metadata under `KIND_KEY`
+ *  (mirrors `QUESTION_KINDS` in app/schemas/evals.py). Retrieval that helps
+ *  one kind can hurt another, so a run reports each kind on its own too.
+ *  `name` labels the choice; `group` heads a kind's row in the results. */
+export const QUESTION_KINDS = {
+  single_fact: {
+    name: "Single fact",
+    group: "Single-fact questions",
+    hint: "One passage answers it.",
+  },
+  multi_hop: {
+    name: "Multi-hop",
+    group: "Multi-hop questions",
+    hint: "The answer joins two or more documents, like a policy and the form it names.",
+  },
+  comparison: {
+    name: "Comparison or time",
+    group: "Comparison or time questions",
+    hint: "It compares things, or asks what changed and when.",
+  },
+  entity: {
+    name: "About one thing",
+    group: "Questions about one thing",
+    hint: "Everything the documents say about one system, team or product.",
+  },
+  themes: {
+    name: "Themes",
+    group: "Themes questions",
+    hint: "What the documents say overall.",
+  },
+  unanswerable: {
+    name: "No answer",
+    group: "Questions with no answer",
+    hint: "Nothing in the knowledge base answers it, so the assistant should say so.",
+  },
+} as const;
+
+export type QuestionKind = keyof typeof QUESTION_KINDS;
+
+/** Below this many cases a kind's numbers move a lot on one case: runs say
+ *  so, and the regression check doesn't compare that kind. */
+export const MIN_CASES_PER_KIND = 25;
+
+export function isKind(value: unknown): value is QuestionKind {
+  return typeof value === "string" && Object.hasOwn(QUESTION_KINDS, value);
+}
+
+/** A case's kind, from its metadata; null when it doesn't say. */
+export function kindOf(metadata: unknown): QuestionKind | null {
+  const kind = (metadata as Record<string, unknown> | null | undefined)?.[KIND_KEY];
+  return isKind(kind) ? kind : null;
+}
+
+/** A kind's heading; an unknown one (from a newer server) as it came. */
+export function kindGroup(kind: string): string {
+  return isKind(kind) ? QUESTION_KINDS[kind].group : kind;
+}
+
+function unknownKind(where: string, kind: string): string {
+  return `${where} has question_kind "${kind}", which isn't one of ${Object.keys(QUESTION_KINDS).join(", ")}. It was left without one.`;
 }
 
 // ── saying what a case checks ────────────────────────────────
@@ -308,6 +394,17 @@ type Metrics = {
   pass_rate?: number | null;
   judge?: Record<string, number | null> | null;
   retrieval?: Record<string, number | null> | null;
+  /** Over every search each answer ran (KG-0). */
+  retrieval_turn?: Record<string, number | null> | null;
+  by_kind?: Record<string, KindMetrics> | null;
+};
+
+type KindMetrics = {
+  cases?: number;
+  passed?: number;
+  pass_rate?: number | null;
+  retrieval_turn?: Record<string, number | null> | null;
+  few?: boolean;
 };
 
 /** A run's headline numbers, in the order they are shown. */
@@ -342,7 +439,55 @@ export function metricsOf(run: Pick<EvalRun, "metrics">): Metric[] {
     const v = m.retrieval?.[key];
     out.push({ key, label, text: score(v, 2), value: typeof v === "number" ? v : null });
   }
+  // KG-0: every needed source found, by one search and by the whole answer.
+  for (const [key, label, v, asShare] of [
+    ["all_required", "Found every source (one search)", m.retrieval?.all_required, true],
+    ["turn_recall", "Recall over the answer's searches", m.retrieval_turn?.recall, false],
+    [
+      "turn_all_required",
+      "Found every source (the answer's searches)",
+      m.retrieval_turn?.all_required,
+      true,
+    ],
+  ] as const) {
+    const value = typeof v === "number" ? v : null;
+    out.push({
+      key,
+      label,
+      text: value === null ? null : asShare ? percent(value) : score(value, 2),
+      value,
+    });
+  }
   return out;
+}
+
+export type KindRow = {
+  kind: string;
+  group: string;
+  cases: number;
+  passed: number;
+  passRate: number | null;
+  /** Over every search the answers ran. */
+  recall: number | null;
+  complete: number | null;
+  few: boolean;
+};
+
+/** A run's numbers for each kind of question (KG-0), in the server's order;
+ *  empty when no case says what kind it is. */
+export function kindRows(run: Pick<EvalRun, "metrics">): KindRow[] {
+  const byKind = (run.metrics as Metrics).by_kind ?? {};
+  const num = (v: unknown) => (typeof v === "number" ? v : null);
+  return Object.entries(byKind).map(([kind, m]) => ({
+    kind,
+    group: kindGroup(kind),
+    cases: m.cases ?? 0,
+    passed: m.passed ?? 0,
+    passRate: num(m.pass_rate),
+    recall: num(m.retrieval_turn?.recall),
+    complete: num(m.retrieval_turn?.all_required),
+    few: Boolean(m.few),
+  }));
 }
 
 export type MetricChange = {

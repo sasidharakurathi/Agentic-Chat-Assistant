@@ -114,13 +114,14 @@ async def test_chunks_are_batched_into_one_call_and_costs_are_summed(
     assert result.prefixes == ["About alpha.", "About beta."]
     (request,) = stub.requests
     sent = claude_stub.body(request)
-    assert (sent["model"], sent["max_tokens"]) == ("claude-haiku-4-5", 300)
+    assert (sent["model"], sent["max_tokens"]) == ("claude-haiku-5-5", 300)
+    assert sent["thinking"] == {"type": "disabled"}, "150 tokens a note leave no room to think"
     prompt = claude_stub.prompt(request)
     assert prompt.count("THE DOCUMENT") == 1
     assert '<chunk index="1">\nalpha' in prompt and '<chunk index="2">\nbeta' in prompt
-    # haiku is (1.00, 5.00) per Mtok
+    # haiku (Haiku 5.5) is (0.10, 0.50) per Mtok
     assert (result.tokens_in, result.tokens_out) == (1000, 10)
-    assert result.cost_usd == pytest.approx(1000 / 1e6 * 1.0 + 10 / 1e6 * 5.0)
+    assert result.cost_usd == pytest.approx(1000 / 1e6 * 0.10 + 10 / 1e6 * 0.50)
     assert stub.timeouts == [60.0], "one client for the whole document"
 
 

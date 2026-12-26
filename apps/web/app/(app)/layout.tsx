@@ -2,7 +2,11 @@
 
 import {
   BellRing,
+  CalendarClock,
   Gauge,
+  HelpCircle,
+  Library,
+  LifeBuoy,
   LogOut,
   Menu,
   MessagesSquare,
@@ -15,8 +19,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { AlertBanner } from "@/components/alerts/AlertBanner";
 import { BrandLockup, BrandMark } from "@/components/brand-mark";
@@ -25,7 +29,7 @@ import { ThemeSegmented, ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
 import { Select } from "@/components/ui/select";
-import { chat } from "@/lib/api";
+import { chat, knowledgeRequests } from "@/lib/api";
 import { safeNext, useAuth } from "@/lib/auth";
 import { rememberOfflineHelp } from "@/lib/offline-help";
 import { employeeMayOpen, isEmployee } from "@/lib/roles";
@@ -42,17 +46,35 @@ const NAV: {
 }[] = [
   { href: "/chat", label: "Chat", icon: MessagesSquare },
   { href: "/assistants", label: "Assistants", icon: Waypoints, studio: true },
+  // Documents kept once, for every assistant that uses them.
+  { href: "/library", label: "Library", icon: Library, studio: true },
   { href: "/usage", label: "Usage", icon: Gauge, studio: true },
   { href: "/members", label: "Members", icon: Users, studio: true },
   // Phase 8.5: who an assistant can be for.
   { href: "/groups", label: "Groups", icon: UsersRound, admins: true },
   // Phase 9.1: the requests waiting for you, an admin or a named approver.
   { href: "/approvals", label: "Approvals", icon: ShieldCheck },
+  // Questions an assistant couldn't answer, put to you: an owner may be an
+  // Employee, so this is for everyone.
+  { href: "/questions", label: "Questions for you", icon: HelpCircle },
+  // Questions asked on a timetable: anyone who can chat schedules their own.
+  { href: "/scheduled", label: "Scheduled", icon: CalendarClock },
   // Phase 7b.7: admins and the owner only (the API refuses everyone else).
   { href: "/audit", label: "Audit log", icon: ScrollText, admins: true },
   // Phase 8.9: what stopped Chat for everyone.
   { href: "/alerts", label: "Alerts", icon: BellRing, admins: true },
+  // The privacy notice, who has read your conversations, and offline help:
+  // everyone's, builders and admins included.
+  { href: "/chat/privacy", label: "Privacy & help", icon: LifeBuoy },
 ];
+
+/** Whether a rail link is the page being shown. Chat owns /chat/* except
+ *  Privacy & help, which has its own link. */
+function navActive(href: string, pathname: string): boolean {
+  if (href === "/chat")
+    return pathname.startsWith("/chat") && !pathname.startsWith("/chat/privacy");
+  return pathname.startsWith(href);
+}
 
 /** Chat's own pages (Phase 8.7): they wait for the privacy notice. A
  *  preview is the Studio's; Privacy & help shows the notice itself. */
@@ -67,17 +89,37 @@ function chatPage(pathname: string, search: string): boolean {
 /** The builder and chat need the width: the rail shrinks to icons there. */
 const WORK_SURFACE = /^\/assistants\/[^/]+\/(build|chat)(\/|$)/;
 
+/** `useSearchParams` reads the address being rendered. `window.location`
+ *  still held the previous one during a client-side navigation, so the
+ *  builder's Preview link (`?preview=1`) was taken for Chat and gated by
+ *  the privacy notice. Next requires the Suspense around it. */
 export default function AppLayout({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-dvh items-center justify-center p-6">
+          <Loading what="your workspace" />
+        </div>
+      }
+    >
+      <AppShell>{children}</AppShell>
+    </Suspense>
+  );
+}
+
+function AppShell({ children }: { children: ReactNode }) {
   const { ready, user, offline, refresh, activeRole, activeOrgId, twoFactor } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const params = useSearchParams().toString();
+  const query = params ? `?${params}` : "";
 
   // An employee chats (Phase 8.1): any other page would only be refused by
   // the server, so they are taken to Chat instead.
   useEffect(() => {
     if (!ready || !isEmployee(activeRole)) return;
-    if (!employeeMayOpen(pathname, window.location.search)) router.replace("/chat");
-  }, [ready, activeRole, pathname, router]);
+    if (!employeeMayOpen(pathname, query)) router.replace("/chat");
+  }, [ready, activeRole, pathname, query, router]);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -85,9 +127,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     // out, the page asked for comes back after signing in (Phase 8.6): a
     // link from an email used to land on the assistants list instead.
     if (!ready || user || offline) return;
-    const back = safeNext(pathname + window.location.search);
+    const back = safeNext(pathname + query);
     router.replace(back ? `/login?next=${encodeURIComponent(back)}` : "/login");
-  }, [ready, user, offline, router, pathname]);
+  }, [ready, user, offline, router, pathname, query]);
 
   // The organisation's steps for getting on its network, kept for the
   // offline page: the IT handbook sits behind the same VPN (Phase 8.6).
@@ -126,12 +168,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const page =
-    typeof window !== "undefined" && chatPage(pathname, window.location.search) ? (
-      <NoticeGate>{children}</NoticeGate>
-    ) : (
-      children
-    );
+  const page = chatPage(pathname, query) ? <NoticeGate>{children}</NoticeGate> : children;
 
   // An employee's Chat is its own app (Phase 8.6): a slim bar, no Studio.
   if (isEmployee(activeRole)) {
@@ -224,10 +261,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
  *  chat page's height is worked out the same way. */
 function ChatBar() {
   const { user, logout } = useAuth();
+  const pathname = usePathname();
   // An employee can be an assistant's approver (Phase 9.1): the link shows
   // when something waits for them, with how many (9.2).
   const summary = useApprovalSummary(Boolean(user));
   const toDecide = summary?.to_decide ?? 0;
+  // Or a source's owner, asked what the knowledge is missing: the same.
+  const questions = useOpenQuestions(Boolean(user), pathname);
   if (!user) return null;
   return (
     <header className="border-border bg-background sticky top-0 z-30 flex h-[52px] shrink-0 items-center gap-2 border-b px-3 md:px-6">
@@ -236,24 +276,24 @@ function ChatBar() {
         aria-label="Chat home"
         className="focus-visible:ring-ring rounded-md px-1 focus-visible:ring-2 focus-visible:outline-none"
       >
-        <BrandLockup />
+        {/* A phone's width goes to the links; the mark alone says whose app it is. */}
+        <BrandMark className="sm:hidden" />
+        <BrandLockup className="hidden sm:inline-flex" />
       </Link>
       <div className="ml-auto flex items-center gap-1">
         {toDecide > 0 && (
-          <Link
-            href="/approvals"
-            className="hover:bg-muted focus-visible:ring-ring flex h-9 items-center rounded-md px-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
-          >
-            Approvals <span className="num text-muted-foreground ml-1">{toDecide}</span>
-          </Link>
+          <BarLink href="/approvals" icon={ShieldCheck} label="Approvals" count={toDecide} />
         )}
-        <Link
-          href="/chat/privacy"
-          className="hover:bg-muted focus-visible:ring-ring flex h-9 items-center rounded-md px-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
-        >
-          <ShieldCheck aria-hidden className="size-4 sm:hidden" />
-          <span className="sr-only sm:not-sr-only">Privacy &amp; help</span>
-        </Link>
+        {questions > 0 && (
+          <BarLink
+            href="/questions"
+            icon={HelpCircle}
+            label="Questions for you"
+            count={questions}
+          />
+        )}
+        <BarLink href="/scheduled" icon={CalendarClock} label="Scheduled" />
+        <BarLink href="/chat/privacy" icon={LifeBuoy} label="Privacy & help" />
         <ThemeToggle iconOnly />
         <Link
           href="/account"
@@ -269,12 +309,68 @@ function ChatBar() {
           <span className="hidden sm:inline">Your account</span>
           <span className="sr-only sm:hidden">Your account</span>
         </Link>
-        <Button variant="ghost" size="sm" className="px-2" onClick={() => logout()}>
-          Sign out
+        <Button
+          variant="ghost"
+          size="sm"
+          className="px-2"
+          title="Sign out"
+          onClick={() => logout()}
+        >
+          <LogOut aria-hidden className="size-4 sm:hidden" />
+          <span className="sr-only sm:not-sr-only">Sign out</span>
         </Button>
       </div>
     </header>
   );
+}
+
+/** One of the Chat bar's links: words from 640px, an icon below it, with a
+ *  count when something waits there. */
+function BarLink({
+  href,
+  icon: Icon,
+  label,
+  count,
+}: {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  count?: number;
+}) {
+  return (
+    <Link
+      href={href}
+      title={label}
+      className="hover:bg-muted focus-visible:ring-ring flex h-9 items-center rounded-md px-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+    >
+      <Icon aria-hidden className="size-4 sm:hidden" />
+      <span className="sr-only sm:not-sr-only">{label}</span>
+      {count ? (
+        <span className="num text-muted-foreground ml-1">
+          {count}
+          <span className="sr-only"> waiting</span>
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+/** How many questions wait for this person on "Questions for you". Read again
+ *  on each page change, so answering one shows on the next page. */
+function useOpenQuestions(enabled: boolean, pathname: string): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    let gone = false;
+    knowledgeRequests
+      .mine()
+      .then((rows) => !gone && setCount(rows.length))
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [enabled, pathname]);
+  return count;
 }
 
 /** Brand, nav and footer. Shared by the rail and the mobile sheet. */
@@ -290,8 +386,9 @@ function RailContent({
   const { user, orgs, activeOrgId, activeRole, setActiveOrg, logout } = useAuth();
   const admin = activeRole === "owner" || activeRole === "admin";
   const orgId = useId();
-  // Requests waiting for this person to decide (Phase 9.2).
+  // Requests waiting for this person to decide (Phase 9.2), and questions.
   const summary = useApprovalSummary(Boolean(user));
+  const questions = useOpenQuestions(Boolean(user), pathname);
   if (!user) return null;
   const activeOrg = orgs.find((o) => o.id === activeOrgId) ?? orgs[0];
 
@@ -318,10 +415,16 @@ function RailContent({
             key={item.href}
             href={item.href}
             icon={item.icon}
-            active={pathname.startsWith(item.href)}
+            active={navActive(item.href, pathname)}
             collapsed={collapsed}
             onNavigate={onNavigate}
-            count={item.href === "/approvals" ? summary?.to_decide : undefined}
+            count={
+              item.href === "/approvals"
+                ? summary?.to_decide
+                : item.href === "/questions"
+                  ? questions
+                  : undefined
+            }
           >
             {item.label}
           </NavLink>

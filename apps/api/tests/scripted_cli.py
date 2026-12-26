@@ -122,7 +122,9 @@ class ScriptedCLI(Transport):
                 "request": {"subtype": subtype, **fields},
             }
         )
-        return await asyncio.wait_for(future, 5)
+        # Generous: a hang still fails the test, but a machine busy with 16
+        # parallel test processes took longer than 5 s to answer an MCP call.
+        return await asyncio.wait_for(future, 30)
 
     async def mcp(
         self, server: str, method: str, params: dict[str, Any] | None = None

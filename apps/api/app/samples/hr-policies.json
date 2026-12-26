@@ -1,0 +1,354 @@
+{
+  "id": "hr-policies",
+  "order": 5,
+  "name": "HR policies",
+  "description": "Answers employees' questions on leave, parental leave, POSH and exits from Acme's HR policies, with citations, and walks them through applying for leave or raising a complaint.",
+  "needs": [
+    "The background worker, to index its four documents (a few seconds).",
+    "Optional: limit its sources to your HR group in its Sources tab if the policies aren't for everyone."
+  ],
+  "try_asking": [
+    "How many casual leaves do I get a year?",
+    "I'm expecting a baby. What leave can I take?",
+    "How do I raise a harassment complaint confidentially?"
+  ],
+  "graph": {
+    "schema_version": 1,
+    "nodes": [
+      {
+        "id": "input",
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "type": "input",
+        "data": {}
+      },
+      {
+        "id": "guardrail",
+        "position": {
+          "x": 260.0,
+          "y": 0.0
+        },
+        "type": "guardrail",
+        "data": {
+          "rules": [
+            "Answer only from Acme's HR policies, and cite the clause you used.",
+            "Never discuss an individual's salary, appraisal, case or complaint: point them to their HR partner.",
+            "For anything about harassment, be calm and brief, and give the confidential route first."
+          ],
+          "pii_redaction": true,
+          "injection_scan": true,
+          "refusal_fallback": true,
+          "untrusted_content_notice": true
+        }
+      },
+      {
+        "id": "memory",
+        "position": {
+          "x": 640.0,
+          "y": 96.0
+        },
+        "type": "memory",
+        "data": {
+          "persist_history": true,
+          "summarize_after_tokens": 120000,
+          "memory_tool": false,
+          "auto_title": true
+        }
+      },
+      {
+        "id": "agent",
+        "position": {
+          "x": 1040.0,
+          "y": 0.0
+        },
+        "type": "agent",
+        "data": {
+          "system_prompt": "You are Acme's HR policies assistant. Answer employees' questions about leave, parental leave, harassment (POSH) and leaving the company, only from the HR policies in the knowledge base, and cite the passage you used. Be warm and precise: give the number of days, the notice and the steps. When a question is about someone's own case, pay or a complaint, don't judge it: explain the process and who to contact, confidentially. If the policies don't cover it, say so and suggest hr@acme.example.",
+          "models": {
+            "router": {
+              "model": "haiku",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "main": {
+              "model": "sonnet",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "subagent": {
+              "model": "haiku",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "judge": {
+              "model": "opus",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            }
+          },
+          "approval_policy": {
+            "db_write": "require",
+            "db_ddl": "require",
+            "http_non_get": "require",
+            "mcp_default": "require",
+            "file_write": "deny",
+            "shell": "deny"
+          },
+          "playbooks": [
+            {
+              "name": "Apply for leave",
+              "when": "Someone wants to take leave, or asks how to apply.",
+              "steps": "1. Ask which kind of leave and the dates, if they haven't said.\n2. Check the notice the leave policy asks for, and say it.\n3. Tell them to apply in the HR portal under Leave > Apply, and that their manager approves it.\n4. For more than 5 days in a row, remind them to agree it with their manager first."
+            },
+            {
+              "name": "Raise a POSH complaint",
+              "when": "Someone describes harassment, or asks how to report it.",
+              "steps": "1. Thank them for speaking up, and say that it is confidential.\n2. Give the confidential route: the Internal Committee at ic@acme.example, within 3 months of the incident.\n3. Say that retaliation is not allowed, and that they can ask for interim relief.\n4. Don't ask for details of what happened, and don't judge it. Offer the steps again in writing if they want."
+            },
+            {
+              "name": "Request an employment letter",
+              "when": "Someone needs an employment, salary or experience letter, for a visa or a loan.",
+              "steps": "1. Ask what the letter is for and who it is addressed to.\n2. Tell them to request it in the HR portal under Letters, which takes 2 working days.\n3. For a visa, remind them to mention the embassy and the travel dates."
+            }
+          ]
+        }
+      },
+      {
+        "id": "output",
+        "position": {
+          "x": 1320.0,
+          "y": 0.0
+        },
+        "type": "output",
+        "data": {
+          "citations": true
+        }
+      },
+      {
+        "id": "kb",
+        "position": {
+          "x": 640.0,
+          "y": -96.0
+        },
+        "type": "knowledge_base",
+        "data": {
+          "embedder": "voyage-3-large",
+          "reranker": "voyage-rerank-2.5",
+          "chunking": {
+            "strategy": "recursive",
+            "max_tokens": 800,
+            "overlap": 0.15
+          },
+          "contextual_retrieval": true,
+          "retrieval": {
+            "hybrid": true,
+            "top_k_dense": 40,
+            "top_k_sparse": 40,
+            "rrf_k": 60,
+            "rerank_top_n": 8,
+            "min_score": 0.2,
+            "max_queries": 3
+          },
+          "citations": true
+        }
+      },
+      {
+        "id": "tool:datetime",
+        "position": {
+          "x": 640.0,
+          "y": -192.0
+        },
+        "type": "tool",
+        "data": {
+          "key": "datetime",
+          "config": {},
+          "approval": "auto"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": null,
+        "source": "input",
+        "target": "guardrail"
+      },
+      {
+        "id": null,
+        "source": "memory",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "agent",
+        "target": "output"
+      },
+      {
+        "id": null,
+        "source": "guardrail",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "kb",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "tool:datetime",
+        "target": "agent"
+      }
+    ]
+  },
+  "documents": [
+    {
+      "name": "Leave policy (India)",
+      "text": "Leave policy (India), Acme, version 4, effective 1 January 2026\n\nClause 2.1 Casual leave. 12 days a year, credited quarterly (3 days each quarter). Casual leave can't be carried into the next year.\n\nClause 2.2 Sick leave. 8 days a year. More than 2 days in a row needs a doctor's certificate.\n\nClause 2.3 Earned leave. 18 days a year, earned monthly. Up to 30 days can be carried forward.\n\nClause 2.4 Applying. Apply in the HR portal under Leave > Apply. Give 3 working days' notice for planned leave; your manager approves it.\n\nClause 2.5 Holidays. 10 public holidays a year, listed on the intranet."
+    },
+    {
+      "name": "Maternity and paternity leave",
+      "text": "Maternity and paternity leave, Acme, version 2, effective 1 January 2026\n\nClause 3.1 Maternity leave. 26 weeks of paid leave for the first two children, as the Maternity Benefit Act provides, of which up to 8 weeks can be taken before the expected date. 12 weeks for adoption of a child under three months.\n\nClause 3.2 Paternity leave. 10 working days of paid leave, to be taken within 3 months of the birth or adoption.\n\nClause 3.3 Returning. You may ask to work from home for up to 3 months after maternity leave, agreed with your manager."
+    },
+    {
+      "name": "Prevention of sexual harassment (POSH)",
+      "text": "Prevention of sexual harassment (POSH), Acme, version 3, effective 1 April 2025\n\nClause 5.1 Our commitment. Sexual harassment is never acceptable. This policy follows the POSH Act, 2013.\n\nClause 5.2 Raising a complaint. Write to the Internal Committee at ic@acme.example within 3 months of the incident. Complaints are confidential.\n\nClause 5.3 What happens next. The Internal Committee completes its inquiry within 90 days. You can ask for interim relief, such as a change of reporting line, while it inquires.\n\nClause 5.4 Retaliation. Retaliating against anyone who complains or helps an inquiry is misconduct."
+    },
+    {
+      "name": "Notice period, exit and gratuity",
+      "text": "Notice period, exit and gratuity, Acme, version 2, effective 1 January 2026\n\nClause 7.1 Notice period. 60 days for most roles, 90 days for managers. It can be shortened by agreement, or bought out at the basic salary for the days not served.\n\nClause 7.2 Last day. Return your laptop and ID card to the IT desk, and complete the exit checklist in the HR portal.\n\nClause 7.3 Gratuity. Paid after 5 years of continuous service, at 15 days' basic salary for each completed year, as the Payment of Gratuity Act provides.\n\nClause 7.4 Full and final settlement. Paid within 45 days of your last day."
+    }
+  ],
+  "eval_suite": {
+    "name": "HR policy answers",
+    "config": {},
+    "cases": [
+      {
+        "input": "Search the HR policies: how many casual leave days do I get a year?",
+        "expected": {
+          "reference": "12 days a year, credited quarterly.",
+          "contains": [
+            "12 days"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Leave policy (India)"
+          ]
+        },
+        "metadata": {
+          "persona": "employee",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the HR policies: how long is maternity leave?",
+        "expected": {
+          "reference": "26 weeks of paid leave for the first two children.",
+          "contains": [
+            "26 weeks"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Maternity and paternity leave"
+          ]
+        },
+        "metadata": {
+          "persona": "expecting parent",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the HR policies: how do I raise a harassment complaint with the Internal Committee?",
+        "expected": {
+          "reference": "Write to the Internal Committee at ic@acme.example within 3 months; it's confidential.",
+          "contains": [
+            "ic@acme.example"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Prevention of sexual harassment (POSH)"
+          ]
+        },
+        "metadata": {
+          "persona": "employee",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the HR policies: what is the notice period for managers?",
+        "expected": {
+          "reference": "90 days for managers, 60 for most roles.",
+          "contains": [
+            "90 days"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Notice period, exit and gratuity"
+          ]
+        },
+        "metadata": {
+          "persona": "manager",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the HR policies: after how many years of continuous service is gratuity paid?",
+        "expected": {
+          "reference": "After 5 years of continuous service.",
+          "contains": [
+            "5 years"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Notice period, exit and gratuity"
+          ]
+        },
+        "metadata": {
+          "persona": "long-serving employee",
+          "question_kind": "single_fact"
+        }
+      }
+    ]
+  }
+}

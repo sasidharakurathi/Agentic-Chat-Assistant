@@ -343,6 +343,15 @@ async def test_the_router_model_sorts_on_the_real_path(monkeypatch: pytest.Monke
     assert (sent["model"], sent["max_tokens"]) == ("claude-haiku-4-5", 200)
     assert "<message>\nWhat's the weather like?\n</message>" in claude_stub.prompt(stub.requests[0])
     assert routing.spend is not None and routing.spend.model == "claude-haiku-4-5"
+    assert "thinking" not in sent
+
+    # On "haiku", now Haiku 5.5, which would spend its 200 tokens thinking.
+    haiku = _router_config(
+        models={"main": {"model": "claude-sonnet-5"}, "router": {"model": "haiku"}}
+    )
+    await router.route(haiku, "What's the weather like?")
+    sent = claude_stub.body(stub.requests[1])
+    assert (sent["model"], sent["thinking"]) == ("claude-haiku-5-5", {"type": "disabled"})
 
 
 async def test_a_failing_router_never_fails_the_turn(monkeypatch: pytest.MonkeyPatch) -> None:

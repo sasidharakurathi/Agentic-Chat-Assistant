@@ -34,7 +34,7 @@ from app.agent.events import (
 )
 from app.agent.hooks import build_tool_gate
 from app.agent.images import PromptImage, count_note, streamed_prompt
-from app.agent.models import price_per_mtok, priced_usage
+from app.agent.models import long_prompt_extra, price_per_mtok, priced_usage
 from app.agent.options import (
     SUBAGENT_TOOL,
     RuntimeSpec,
@@ -664,6 +664,10 @@ class _UsageLedger:
     tokens_in: int = 0
     tokens_out: int = 0
     cost_usd: float = 0.0
+    #: What requests with long prompts cost over their base price (Haiku 5.5
+    #: over 100k tokens, `long_prompt_extra`): only a request's own usage
+    #: says how long its prompt was, so settle adds this to the totals.
+    long_extra_usd: float = 0.0
 
     def observe(
         self,
@@ -682,9 +686,9 @@ class _UsageLedger:
         # Cache tokens are priced at the input rate here — an overestimate for
         # cache reads, on purpose: a budget should trip early, not late. The
         # settle step corrects the total to the SDK's real figure.
-        cached = int(usage.get("cache_creation_input_tokens") or 0) + int(
-            usage.get("cache_read_input_tokens") or 0
-        )
+        written = int(usage.get("cache_creation_input_tokens") or 0)
+        read = int(usage.get("cache_read_input_tokens") or 0)
+        cached = written + read
         new_call = message_id not in self.seen
         prev_in, prev_out = self.seen.get(message_id, (0, 0))
         d_in, d_out = max(0, tin - prev_in), max(0, tout - prev_out)
@@ -695,7 +699,16 @@ class _UsageLedger:
         if cached and message_id not in self.cache_billed:
             cached_share = cached
             self.cache_billed.add(message_id)
-        cost = _estimate_cost(model, d_in + cached_share, d_out)
+        extra = long_prompt_extra(
+            model,
+            tin + cached,
+            input_tokens=d_in,
+            output_tokens=d_out,
+            cache_read_tokens=read if cached_share else 0,
+            cache_write_tokens=written if cached_share else 0,
+        )
+        self.long_extra_usd += extra
+        cost = _estimate_cost(model, d_in + cached_share, d_out) + extra
         # Cache tokens count as input read, once per call like their cost:
         # with prompt caching most of a turn's input is cached, and leaving
         # it out reported "2 in" for an answer that read thousands.
@@ -715,8 +728,10 @@ class _UsageLedger:
         ours = _priced_model_usage(getattr(message, "model_usage", None))
         if ours is not None:
             # Our prices, from the CLI's per-model token counts (Phase 7a.6):
-            # the CLI prices a model it doesn't know at Opus 5's rates.
-            total_cost = ours
+            # the CLI prices a model it doesn't know at Opus 5's rates. Those
+            # counts are summed over the turn's requests, so what long prompts
+            # added is what each request said as it came.
+            total_cost = ours + self.long_extra_usd
         elif total_cost <= 0 and self.cost_usd > 0:
             # The SDK reports 0 for a model it has no price for. Settling to
             # that would silently zero out spend that genuinely happened, so

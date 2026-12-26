@@ -16,6 +16,7 @@ import {
   DAYS_MIN,
   erasureDetailWords,
   erasureWords,
+  erasedNowWords,
   retentionWords,
 } from "@/lib/retention";
 
@@ -300,7 +301,7 @@ export function DataSettings({
                 const out = await orgs.erasePerson(orgId, target.user_id, eraseEmail.trim());
                 setEraseWho("");
                 setEraseEmail("");
-                return `Erased: ${out.conversations} conversations, ${out.memories} memory notes, ${out.comments} comments${out.kept ? `; ${out.kept} kept (held or answering)` : ""}.`;
+                return erasedNowWords(out);
               }, "Couldn't erase it.");
             }}
           >

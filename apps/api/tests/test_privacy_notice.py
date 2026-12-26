@@ -267,7 +267,9 @@ async def test_each_person_sees_when_an_admin_opened_their_conversation(
     assert len(mine) == 1
     entry = mine[0]
     assert entry["conversation_id"] == cid and entry["reason"] == "Ticket 4411: wrong answer"
-    assert entry["reader"] == "owner@example.com" and entry["reader_role"] == "owner"
+    # By the name people know them by, not their address.
+    owner_name = (await client.get(f"{API}/auth/me", headers=org.h("owner"))).json()["user"]["name"]
+    assert owner_name and entry["reader"] == owner_name and entry["reader_role"] == "owner"
     others = (await client.get(f"{API}/chat/access", headers=org.h("emp2"))).json()["items"]
     assert others == []
 
@@ -293,7 +295,29 @@ async def test_the_card_says_what_the_approved_version_uses_and_sends_out(
     )
     assert db.status_code == 201, db.text
     cfg = a["draft_config"]
-    cfg["databases"] = [{"connection_id": db.json()["id"], "nl2sql": True, "expose_write": True}]
+    # One action the asker confirms, one an approver decides (Phase 9.1).
+    confirm = {
+        "name": "request_access",
+        "title": "Request access to an app",
+        "sql": "INSERT INTO access_requests (app, requester_email) VALUES (:app, :asker_email)",
+        "params": [{"name": "app", "description": "The app"}],
+        "tier": "confirm",
+    }
+    approver = {
+        "name": "close_ticket",
+        "title": "Close a ticket",
+        "sql": "UPDATE tickets SET status = 'closed' WHERE id = :id",
+        "params": [{"name": "id", "type": "integer", "description": "The ticket number"}],
+        "tier": "approver",
+    }
+    cfg["databases"] = [
+        {
+            "connection_id": db.json()["id"],
+            "nl2sql": True,
+            "expose_write": True,
+            "actions": [confirm, approver],
+        }
+    ]
     cfg["tools"]["web_search"]["enabled"] = True
     cfg["tools"]["http_request"].update(enabled=True, allowed_domains=["docs.acme.example"])
     cfg["memory"]["memory_tool"] = True
@@ -310,7 +334,13 @@ async def test_the_card_says_what_the_approved_version_uses_and_sends_out(
     assert lookups["Looks up data in Tickets"] is False
     assert "Searches the web" in lookups
     assert lookups["Reads pages on docs.acme.example"] is True
-    assert {u["label"]: u["approval"] for u in card["actions"]} == {"Changes data in Tickets": True}
+    # Who agrees each time: an approver, or the person asking. A confirmed
+    # action used to read "without asking" (no flag said otherwise).
+    assert {u["label"]: (u["approval"], u["confirm"]) for u in card["actions"]} == {
+        "Changes data in Tickets": (True, False),
+        "Request access to an app": (False, True),
+        "Close a ticket": (True, False),
+    }
     assert card["memory_tool"] is True
     leaves = [p["name"] for p in card["leaves"]]
     assert leaves[0].startswith("Anthropic")

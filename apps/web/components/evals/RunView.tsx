@@ -3,6 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
+import { Markdown } from "@/components/chat/Markdown";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Lamp } from "@/components/ui/lamp";
@@ -11,11 +12,15 @@ import type { EvalCaseResult, EvalRunDetail, EvalTurn } from "@/lib/api";
 import {
   JUDGE_DIMENSIONS,
   checkText,
+  MIN_CASES_PER_KIND,
   compareRuns,
+  kindRows,
   metricsOf,
+  percent,
   versionLabel,
   type CaseChange,
   type CheckScore,
+  type KindRow,
 } from "@/lib/evals";
 import { formatUsd } from "@/lib/format";
 import { formatMs } from "@/lib/run-trace";
@@ -29,12 +34,24 @@ type Retrieval = {
   recall?: number;
   reciprocal_rank?: number;
   hit?: boolean;
+  all_required?: boolean;
   unknown_labels?: string[];
+};
+/** Over every search the case's answers ran (KG-0). */
+type TurnRetrieval = {
+  error?: string;
+  level?: string;
+  searches?: number;
+  recall?: number;
+  all_required?: boolean;
+  found?: number;
+  relevant?: number;
 };
 type Scores = {
   checks?: CheckScore[];
   judge?: Judged | null;
   retrieval?: Retrieval | null;
+  retrieval_turn?: TurnRetrieval | null;
   tools?: string[];
 };
 
@@ -42,6 +59,7 @@ type Scores = {
  *  it was asked, what it answered and why it passed or didn't. */
 export function RunView({ run }: { run: EvalRunDetail }) {
   const measured = metricsOf(run).filter((m) => m.text !== null);
+  const kinds = kindRows(run);
   const judgeErrors = Number((run.metrics as { judge_errors?: number }).judge_errors ?? 0);
   return (
     <div className="flex flex-col gap-6">
@@ -60,6 +78,7 @@ export function RunView({ run }: { run: EvalRunDetail }) {
           </div>
         </dl>
       )}
+      {kinds.length > 0 && <KindTable rows={kinds} />}
       {judgeErrors > 0 && (
         <Alert tone="warning">
           The judge couldn&apos;t grade {judgeErrors} {judgeErrors === 1 ? "answer" : "answers"}.
@@ -132,9 +151,7 @@ function ResultRow({ result: r }: { result: EvalCaseResult }) {
           ) : (
             <Block title="Answer">
               {r.output ? (
-                <p className="text-reading max-w-[68ch] break-words whitespace-pre-wrap">
-                  {r.output}
-                </p>
+                <Markdown text={r.output} />
               ) : (
                 <p className="text-muted-foreground text-sm">The assistant gave no answer.</p>
               )}
@@ -157,7 +174,7 @@ function ResultRow({ result: r }: { result: EvalCaseResult }) {
             </Block>
           )}
           {s.judge && <JudgeBlock judged={s.judge} />}
-          {s.retrieval && <RetrievalBlock r={s.retrieval} />}
+          {s.retrieval && <RetrievalBlock r={s.retrieval} turn={s.retrieval_turn ?? null} />}
           <p className="num text-small text-muted-foreground">
             Cost {formatUsd(r.cost_usd)}
             {(s.tools?.length ?? 0) > 0 && (
@@ -184,9 +201,7 @@ function Conversation({ turns }: { turns: EvalTurn[] }) {
             </p>
             <p className="text-sm font-medium break-words">{t.input}</p>
             {t.output ? (
-              <p className="text-reading max-w-[68ch] break-words whitespace-pre-wrap">
-                {t.output}
-              </p>
+              <Markdown text={t.output} />
             ) : (
               <p className="text-muted-foreground text-sm">The assistant gave no answer.</p>
             )}
@@ -240,7 +255,55 @@ function JudgeBlock({ judged }: { judged: Judged }) {
   );
 }
 
-function RetrievalBlock({ r }: { r: Retrieval }) {
+/** Each kind of question on its own (KG-0): retrieval that helps one kind
+ *  can hurt another, and one number for the whole suite would hide it. */
+function KindTable({ rows }: { rows: KindRow[] }) {
+  const few = rows.some((r) => r.few);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h4 className="text-h4 font-semibold">By kind of question</h4>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[520px] text-left text-sm">
+          <thead className="text-small text-muted-foreground">
+            <tr className="border-border border-b">
+              <th className="py-1.5 pr-3 font-normal">Kind</th>
+              <th className="py-1.5 pr-3 font-normal">Passed</th>
+              <th className="py-1.5 pr-3 font-normal">Recall over its searches</th>
+              <th className="py-1.5 font-normal">Found every source</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.kind} className="border-border border-b">
+                <th scope="row" className="py-1.5 pr-3 font-medium">
+                  {r.group}
+                  {r.few && (
+                    <span className="text-small text-muted-foreground block font-normal">
+                      Too few cases ({r.cases})
+                    </span>
+                  )}
+                </th>
+                <td className="num py-1.5 pr-3">
+                  {r.passed} of {r.cases} ({percent(r.passRate)})
+                </td>
+                <td className="num py-1.5 pr-3">{r.recall === null ? "–" : r.recall.toFixed(2)}</td>
+                <td className="num py-1.5">{r.complete === null ? "–" : percent(r.complete)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {few && (
+        <p className="text-small text-muted-foreground max-w-[68ch]">
+          A kind with fewer than {MIN_CASES_PER_KIND} cases moves a lot on one case, so it
+          isn&apos;t compared between versions. Add cases of that kind to measure it.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function RetrievalBlock({ r, turn }: { r: Retrieval; turn: TurnRetrieval | null }) {
   if (r.error) {
     return (
       <Block title="Retrieval">
@@ -250,13 +313,21 @@ function RetrievalBlock({ r }: { r: Retrieval }) {
   }
   const rank = r.reciprocal_rank ? Math.round(1 / r.reciprocal_rank) : null;
   const what = r.level === "source" ? "source" : "passage";
+  const whats = r.level === "source" ? "sources" : "passages";
   return (
     <Block title="Retrieval">
       <p className="text-sm">
         {r.hit
-          ? `The first relevant ${what} came at position ${rank}. Recall in the top ${r.k}: ${Math.round((r.recall ?? 0) * 100)}%.`
-          : `Nothing relevant was retrieved.`}
+          ? `Searched once, the first relevant ${what} came at position ${rank}. Recall in the top ${r.k}: ${Math.round((r.recall ?? 0) * 100)}%.`
+          : `Searched once, nothing relevant was retrieved.`}
       </p>
+      {turn && !turn.error && typeof turn.relevant === "number" && (
+        <p className="text-sm">
+          {turn.searches === 0
+            ? "The answer didn't search the knowledge base."
+            : `Across the answer's ${turn.searches === 1 ? "search" : `${turn.searches} searches`}, it found ${turn.found} of the ${turn.relevant} ${whats} it needed.`}
+        </p>
+      )}
       {(r.unknown_labels?.length ?? 0) > 0 && (
         <p className="text-small text-muted-foreground">
           No source is named {r.unknown_labels?.join(", ")}. Check the case against the Sources tab.

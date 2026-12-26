@@ -486,6 +486,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistants/{assistant_id}/data-sources/{data_source_id}:reviewed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Source Reviewed
+         * @description Its content was checked, which starts the next review cycle: by its
+         *     owner, a member of its owning group, or one of the assistant's editors
+         *     (an owner may be an Employee, so this is a Chat route).
+         */
+        post: operations["mark_source_reviewed_api_v1_assistants__assistant_id__data_sources__data_source_id__reviewed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assistants/{assistant_id}/data-sources/{data_source_id}/access": {
         parameters: {
             query?: never;
@@ -496,7 +518,8 @@ export interface paths {
         get?: never;
         /**
          * Set Source Access
-         * @description Who may read it (Phase 9.4): everyone, or groups; audited.
+         * @description Who may read it (Phase 9.4): everyone, or groups; audited. A library
+         *     copy's is the library item's, changed there.
          */
         put: operations["set_source_access_api_v1_assistants__assistant_id__data_sources__data_source_id__access_put"];
         post?: never;
@@ -525,6 +548,49 @@ export interface paths {
         get: operations["data_source_content_url_api_v1_assistants__assistant_id__data_sources__data_source_id__content_url_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistants/{assistant_id}/data-sources/{data_source_id}/stewardship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Source Stewardship
+         * @description Its owner (a member or a group) and how often it is reviewed; audited.
+         *     A library copy's are the library item's, changed there.
+         */
+        put: operations["set_source_stewardship_api_v1_assistants__assistant_id__data_sources__data_source_id__stewardship_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistants/{assistant_id}/data-sources/google-drive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Drive Sources
+         * @description A Google Drive file, or every readable file in a folder, as sources
+         *     kept in sync with Drive (`services.drive_sources`). The file or folder
+         *     must be shared with the service account. Audited, one entry a file.
+         */
+        post: operations["add_drive_sources_api_v1_assistants__assistant_id__data_sources_google_drive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -831,6 +897,52 @@ export interface paths {
         patch: operations["update_connection_api_v1_assistants__assistant_id__http_connections__http_connection_id__patch"];
         trace?: never;
     };
+    "/api/v1/assistants/{assistant_id}/knowledge-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * For Assistant
+         * @description Every question put to someone for this assistant, newest first.
+         */
+        get: operations["for_assistant_api_v1_assistants__assistant_id__knowledge_requests_get"];
+        put?: never;
+        /**
+         * Ask
+         * @description Put a question the assistant couldn't answer to a member or a group;
+         *     they are emailed. Audited.
+         */
+        post: operations["ask_api_v1_assistants__assistant_id__knowledge_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistants/{assistant_id}/library/{library_item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach Library Item
+         * @description Use a library item on this assistant: a linked copy, indexed into it,
+         *     reaching Chat with its next approved version.
+         */
+        post: operations["attach_library_item_api_v1_assistants__assistant_id__library__library_item_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assistants/{assistant_id}/listing": {
         parameters: {
             query?: never;
@@ -1062,6 +1174,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistants/{assistant_id}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assistant Schedules
+         * @description This assistant's group schedules, for its editors. People's own
+         *     schedules stay theirs.
+         */
+        get: operations["assistant_schedules_api_v1_assistants__assistant_id__schedules_get"];
+        put?: never;
+        /**
+         * Create Schedule
+         * @description Ask this assistant something on a timetable: for yourself, if you can
+         *     chat with it; for each member of a group, if you are one of its editors.
+         *     Each run asks as each recipient, in a new conversation of theirs.
+         */
+        post: operations["create_schedule_api_v1_assistants__assistant_id__schedules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistants/{assistant_id}/source-stewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Source Stewards
+         * @description Who owns each cited source and when it was last reviewed, for an
+         *     answer's Sources list. Employees too, and only sources the caller may
+         *     read: one they can't is left out, as if it had no owner. None asked
+         *     for, none given.
+         */
+        get: operations["source_stewards_api_v1_assistants__assistant_id__source_stewards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistants/{assistant_id}/spot-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spot Check Trend
+         * @description How its live answers score with the judge, week by week (UTC weeks
+         *     from Monday, the last twelve): how many were checked and passed, the
+         *     average of each score, and the sources failing answers cited. Never a
+         *     question, an answer or a rationale. Admins also get the monthly cap and
+         *     what is spent of it.
+         */
+        get: operations["spot_check_trend_api_v1_assistants__assistant_id__spot_checks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistants/{assistant_id}/spot-checks/failing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Failing Spot Checks
+         * @description For admins: the answers that failed, newest first, with their scores
+         *     and conversation, to open with a recorded reason. No text.
+         */
+        get: operations["failing_spot_checks_api_v1_assistants__assistant_id__spot_checks_failing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assistants/{assistant_id}/traffic": {
         parameters: {
             query?: never;
@@ -1193,6 +1400,28 @@ export interface paths {
         get: operations["version_evidence_api_v1_assistants__assistant_id__versions__number__evidence_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistants/{assistant_id}/versions/{number}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Version Impact
+         * @description Ask the same questions of the live version and this one, and say
+         *     which answers change (`services.impact`): the eval cases, and what people
+         *     sent through the review queue. Spends like an eval run; audited.
+         */
+        post: operations["preview_version_impact_api_v1_assistants__assistant_id__versions__number__impact_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1560,7 +1789,8 @@ export interface paths {
         };
         /**
          * Providers
-         * @description The ways to sign in here, for the sign-in page.
+         * @description The ways to sign in here, and whether anyone may sign up without an
+         *     invite, for the sign-in page and the landing page.
          */
         get: operations["providers_api_v1_auth_providers_get"];
         put?: never;
@@ -2036,9 +2266,11 @@ export interface paths {
         put?: never;
         /**
          * Upload Attachment
-         * @description Attach a screenshot (PNG, JPEG, WebP or GIF, up to 5 MB) to this
-         *     conversation. It is sent with the next message that names it. Only the
-         *     person who started the conversation can attach to it.
+         * @description Attach a screenshot (PNG, JPEG, WebP or GIF, up to 5 MB) or a file
+         *     (PDF, Word, Excel, CSV, text or Markdown, up to 10 MB) to this
+         *     conversation. A file's text is read now, for this conversation only. It
+         *     is sent with the next message that names it. Only the person who
+         *     started the conversation can attach to it.
          */
         post: operations["upload_attachment_api_v1_conversations__conversation_id__attachments_post"];
         delete?: never;
@@ -2056,9 +2288,10 @@ export interface paths {
         };
         /**
          * Attachment Content
-         * @description One of this conversation's screenshots, for whoever may read the
-         *     conversation. Served as the image type decided from its bytes at upload,
-         *     inline, and never sniffed into anything else: nothing in it can run.
+         * @description One of this conversation's screenshots or files, for whoever may read
+         *     the conversation. Served as the type decided from its bytes at upload
+         *     and never sniffed into anything else: an image inline, a file always as
+         *     a download, so nothing in either can run in the app's page.
          */
         get: operations["attachment_content_api_v1_conversations__conversation_id__attachments__attachment_id__content_get"];
         put?: never;
@@ -2438,6 +2671,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/google-drive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Drive Status
+         * @description Whether Google Drive is set up on this server, and the service
+         *     account's address to share files and folders with.
+         */
+        get: operations["google_drive_status_api_v1_google_drive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invites/{token}": {
         parameters: {
             query?: never;
@@ -2471,6 +2725,240 @@ export interface paths {
         put?: never;
         /** Accept Invite */
         post: operations["accept_invite_api_v1_invites__token__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mine
+         * @description The open questions put to you, or to a group you are in.
+         */
+        get: operations["mine_api_v1_knowledge_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-requests/{request_id}:answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer
+         * @description Answer it: the answer becomes a source you own on the assistant,
+         *     and reaches Chat with its next approved version. The question names its
+         *     organisation; someone outside it is told it doesn't exist.
+         */
+        post: operations["answer_api_v1_knowledge_requests__request_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-requests/{request_id}:decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline
+         * @description Not yours to answer, and why: the builder sees the reason.
+         */
+        post: operations["decline_api_v1_knowledge_requests__request_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Library
+         * @description Every item, with where each is used and how its copies stand.
+         */
+        get: operations["list_library_api_v1_library_get"];
+        put?: never;
+        /**
+         * Add Library Item
+         * @description A web page or pasted text, kept once for every assistant that uses it.
+         *     Audited.
+         */
+        post: operations["add_library_item_api_v1_library_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/{library_item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Library Item */
+        get: operations["get_library_item_api_v1_library__library_item_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Library Item
+         * @description Refused while an assistant uses it.
+         */
+        delete: operations["delete_library_item_api_v1_library__library_item_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename Library Item
+         * @description Rename it, and every copy with it.
+         */
+        patch: operations["rename_library_item_api_v1_library__library_item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/library/{library_item_id}:reindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reindex Library Item
+         * @description Read it again in every assistant that uses it. Each new copy reaches
+         *     Chat with that assistant's next approved version.
+         */
+        post: operations["reindex_library_item_api_v1_library__library_item_id__reindex_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/{library_item_id}:reviewed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Library Reviewed
+         * @description Its content was checked: the next review is an interval from now.
+         */
+        post: operations["mark_library_reviewed_api_v1_library__library_item_id__reviewed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/{library_item_id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Library Access
+         * @description Who may read it, on every copy: the assistants that use it follow.
+         */
+        put: operations["set_library_access_api_v1_library__library_item_id__access_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/{library_item_id}/stewardship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Library Stewardship
+         * @description Its owner and review interval, for every copy too.
+         */
+        put: operations["set_library_stewardship_api_v1_library__library_item_id__stewardship_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/google-drive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Library Drive
+         * @description A Google Drive file, or each readable file in a folder (watched for new
+         *     ones), as library items. It must be shared with the service account.
+         */
+        post: operations["add_library_drive_api_v1_library_google_drive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Library Item
+         * @description A file (PDF, Word, Markdown, HTML or text, up to 50 MB) for the library.
+         */
+        post: operations["upload_library_item_api_v1_library_upload_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3320,6 +3808,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Schedules
+         * @description Your own schedules, and the group ones you may change.
+         */
+        get: operations["my_schedules_api_v1_schedules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedules/{schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Schedule
+         * @description The conversations it started stay, as their recipients' own.
+         */
+        delete: operations["delete_schedule_api_v1_schedules__schedule_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Schedule
+         * @description Rename it, change the question or the timetable, or pause and resume it.
+         */
+        patch: operations["update_schedule_api_v1_schedules__schedule_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/schedules/{schedule_id}:run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Schedule Now
+         * @description Run it once now, as it would run on its timetable, which stays as it
+         *     is. Its recipients get their answers in Chat within a minute or two.
+         *     Audited.
+         */
+        post: operations["run_schedule_now_api_v1_schedules__schedule_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shared/{token}": {
         parameters: {
             query?: never;
@@ -3563,6 +4117,8 @@ export interface components {
             approval_policy?: components["schemas"]["ApprovalPolicy-Input"];
             handoff?: components["schemas"]["HandoffConfig-Input"];
             models?: components["schemas"]["ModelRoles-Input"];
+            /** Playbooks */
+            playbooks?: components["schemas"]["Playbook"][];
             /**
              * System Prompt
              * @default You are a helpful assistant.
@@ -3574,6 +4130,8 @@ export interface components {
             approval_policy: components["schemas"]["ApprovalPolicy-Output"];
             handoff: components["schemas"]["HandoffConfig-Output"];
             models: components["schemas"]["ModelRoles-Output"];
+            /** Playbooks */
+            playbooks: components["schemas"]["Playbook"][];
             /**
              * System Prompt
              * @default You are a helpful assistant.
@@ -3959,6 +4517,8 @@ export interface components {
             mcp_servers?: components["schemas"]["McpServerRef-Input"][];
             memory?: components["schemas"]["MemoryConfig-Input"];
             models?: components["schemas"]["ModelRoles-Input"];
+            /** Playbooks */
+            playbooks?: components["schemas"]["Playbook"][];
             rag?: components["schemas"]["RagConfig-Input"];
             router?: components["schemas"]["RouterConfig-Input"];
             /**
@@ -3986,6 +4546,8 @@ export interface components {
             mcp_servers: components["schemas"]["McpServerRef-Output"][];
             memory: components["schemas"]["MemoryConfig-Output"];
             models: components["schemas"]["ModelRoles-Output"];
+            /** Playbooks */
+            playbooks: components["schemas"]["Playbook"][];
             rag: components["schemas"]["RagConfig-Output"];
             router: components["schemas"]["RouterConfig-Output"];
             /**
@@ -4153,13 +4715,30 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Filename */
+            filename: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /**
+             * Kind
+             * @default image
+             */
+            kind: string;
             /** Message Id */
             message_id: string | null;
+            /**
+             * Secret Hidden
+             * @default false
+             */
+            secret_hidden: boolean;
+            /**
+             * Text Cut
+             * @default false
+             */
+            text_cut: boolean;
         };
         /**
          * Audience
@@ -4231,6 +4810,13 @@ export interface components {
         };
         /** Body_upload_data_source_api_v1_assistants__assistant_id__data_sources_upload_post */
         Body_upload_data_source_api_v1_assistants__assistant_id__data_sources_upload_post: {
+            /** File */
+            file: string;
+            /** Name */
+            name?: string | null;
+        };
+        /** Body_upload_library_item_api_v1_library_upload_post */
+        Body_upload_library_item_api_v1_library_upload_post: {
             /** File */
             file: string;
             /** Name */
@@ -4367,6 +4953,8 @@ export interface components {
             id: string;
             /** Last Message At */
             last_message_at: string | null;
+            /** Schedule Id */
+            schedule_id: string | null;
             /** Title */
             title: string;
         };
@@ -4384,6 +4972,42 @@ export interface components {
             offline_help: string;
             /** Organisation */
             organisation: string;
+        };
+        /**
+         * ConflictOut
+         * @description A fact this source states that another source contradicts.
+         */
+        ConflictOut: {
+            /** Other Name */
+            other_name: string;
+            /** Other Says */
+            other_says: string;
+            /** Other Source Id */
+            other_source_id: string;
+            /** This Says */
+            this_says: string;
+            /** Why */
+            why: string;
+        };
+        /**
+         * ConflictReportOut
+         * @description The contradiction check after its last index (`rag.conflicts`).
+         */
+        ConflictReportOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Found */
+            found: components["schemas"]["ConflictOut"][];
+            /**
+             * Pairs
+             * @default 0
+             */
+            pairs: number;
+            /** Skipped */
+            skipped: string | null;
         };
         /**
          * ContentUrl
@@ -4461,6 +5085,8 @@ export interface components {
              * @default false
              */
             running: boolean;
+            /** Schedule Id */
+            schedule_id: string | null;
             /** Solved */
             solved: boolean | null;
             status: components["schemas"]["ConversationStatus"];
@@ -4528,6 +5154,8 @@ export interface components {
              * @default false
              */
             running: boolean;
+            /** Schedule Id */
+            schedule_id: string | null;
             status: components["schemas"]["ConversationStatus"];
             /** Title */
             title: string;
@@ -4540,6 +5168,51 @@ export interface components {
             token_usage: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * CorrectionOut
+         * @description A corrected answer (a test case from the review queue) that fails on
+         *     this version.
+         */
+        CorrectionOut: {
+            /**
+             * Held Before
+             * @default false
+             */
+            held_before: boolean;
+            /** Question */
+            question: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Suite Name */
+            suite_name: string;
+        };
+        /**
+         * CorrectionsOut
+         * @description Answers someone corrected through the review queue, as test cases:
+         *     whether they still hold on this version.
+         */
+        CorrectionsOut: {
+            /**
+             * Cases
+             * @default 0
+             */
+            cases: number;
+            /** Failing */
+            failing: components["schemas"]["CorrectionOut"][];
+            /**
+             * Holding
+             * @default 0
+             */
+            holding: number;
+            /**
+             * Not Run
+             * @default 0
+             */
+            not_run: number;
         };
         /**
          * CostForecastOut
@@ -4560,6 +5233,14 @@ export interface components {
             note: string;
             /** Per Month */
             per_month: number;
+        };
+        /**
+         * CreateDriveSources
+         * @description A Google Drive or Docs link: to a file, or to a folder of them.
+         */
+        CreateDriveSources: {
+            /** Link */
+            link: string;
         };
         /** CreateTextSource */
         CreateTextSource: {
@@ -4749,6 +5430,8 @@ export interface components {
              * @default 0
              */
             document_count: number;
+            /** Drive Synced At */
+            drive_synced_at: string | null;
             /** Error */
             error: string | null;
             /**
@@ -4766,9 +5449,32 @@ export interface components {
             /** Indexed At */
             indexed_at: string | null;
             ingest_report: components["schemas"]["IngestReportOut"] | null;
+            /** Library Source Id */
+            library_source_id: string | null;
             /** Name */
             name: string;
+            /**
+             * Needs Reindex
+             * @description Indexed by an embedding model this server no longer uses (it
+             *     switched between Voyage and the local model): found only by its
+             *     words until it is reindexed (`rag.embedders.current_model`).
+             */
+            readonly needs_reindex: boolean;
+            owner: components["schemas"]["SourceOwnerOut"] | null;
             progress: components["schemas"]["IngestProgress"] | null;
+            /** Review Due */
+            review_due: string | null;
+            /** Review Every Days */
+            review_every_days: number | null;
+            /**
+             * Review Overdue
+             * @default false
+             */
+            review_overdue: boolean;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Reviewed By Name */
+            reviewed_by_name: string | null;
             status: components["schemas"]["DataSourceStatus"];
             type: components["schemas"]["DataSourceType"];
             /** Uri */
@@ -4778,7 +5484,7 @@ export interface components {
          * DataSourceType
          * @enum {string}
          */
-        DataSourceType: "file" | "url" | "text";
+        DataSourceType: "file" | "url" | "text" | "google_drive";
         /** DbColumnOut */
         DbColumnOut: {
             /** Fk */
@@ -5326,6 +6032,35 @@ export interface components {
              */
             what: "changed" | "missing";
         };
+        /**
+         * DriveAddOut
+         * @description What adding a Drive link made: a source for the file, or one for each
+         *     readable file in the folder.
+         */
+        DriveAddOut: {
+            /**
+             * Already
+             * @default 0
+             */
+            already: number;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /** Sources */
+            sources: components["schemas"]["DataSourceSummary"][];
+        };
+        /**
+         * DriveStatusOut
+         * @description Whether Google Drive is set up, and who to share files with.
+         */
+        DriveStatusOut: {
+            /** Account */
+            account: string | null;
+            /** Enabled */
+            enabled: boolean;
+        };
         /** Edge */
         "Edge-Input": {
             /** Id */
@@ -5818,6 +6553,46 @@ export interface components {
             tools: string[];
             /** Trace Id */
             trace_id: string | null;
+        };
+        /**
+         * FailingCheckOut
+         * @description An answer that failed, for admins: scores and its conversation, to
+         *     open with a recorded reason. No text.
+         */
+        FailingCheckOut: {
+            /**
+             * Answered At
+             * Format: date-time
+             */
+            answered_at: string;
+            /**
+             * Conversation Id
+             * Format: uuid
+             */
+            conversation_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Scores */
+            scores: {
+                [key: string]: number;
+            };
+            /** Version Number */
+            version_number: number | null;
+        };
+        /** FailingSourceOut */
+        FailingSourceOut: {
+            /** Answers */
+            answers: number;
+            /**
+             * Data Source Id
+             * Format: uuid
+             */
+            data_source_id: string;
+            /** Name */
+            name: string;
         };
         /**
          * FeedbackCommentOut
@@ -6534,6 +7309,79 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * ImpactItemOut
+         * @description One question asked of both versions.
+         */
+        ImpactItemOut: {
+            /**
+             * After
+             * @default
+             */
+            after: string;
+            /**
+             * Before
+             * @default
+             */
+            before: string;
+            /**
+             * Changed
+             * @default false
+             */
+            changed: boolean;
+            /** Error */
+            error: string | null;
+            /**
+             * Origin
+             * @default eval
+             * @enum {string}
+             */
+            origin: "review" | "eval";
+            /** Question */
+            question: string;
+            /**
+             * What Changed
+             * @default
+             */
+            what_changed: string;
+        };
+        /**
+         * ImpactOut
+         * @description The answer impact preview (`services.impact`): the same questions asked
+         *     of the live version and this one, and which answers change.
+         */
+        ImpactOut: {
+            /**
+             * Asked
+             * @default 0
+             */
+            asked: number;
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number;
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Items */
+            items: components["schemas"]["ImpactItemOut"][];
+            /** Live Version */
+            live_version: number;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed";
+        };
+        /**
          * IngestProgress
          * @description Where a running ingestion is (``app.rag.progress``).
          */
@@ -6555,6 +7403,7 @@ export interface components {
              * @default 0
              */
             chunks: number;
+            conflicts: components["schemas"]["ConflictReportOut"] | null;
             /**
              * Context Failed
              * @default 0
@@ -6582,6 +7431,7 @@ export interface components {
              * @default
              */
             embedding_model: string;
+            rate_limited: components["schemas"]["RateLimitedOut"] | null;
             /**
              * Reused Context
              * @default 0
@@ -6693,6 +7543,43 @@ export interface components {
              */
             status: "pending" | "accepted" | "expired" | "revoked";
         };
+        /**
+         * KindScoreOut
+         * @description One kind of question in a suite's run (KG-0): retrieval that helps
+         *     one kind can hurt another, so a reviewer sees each.
+         */
+        KindScoreOut: {
+            /**
+             * Cases
+             * @default 0
+             */
+            cases: number;
+            /** Complete Retrieval */
+            complete_retrieval: number | null;
+            /**
+             * Few
+             * @default false
+             */
+            few: boolean;
+            /** Kind */
+            kind: string;
+            /** Pass Rate */
+            pass_rate: number | null;
+            /**
+             * Passed
+             * @default 0
+             */
+            passed: number;
+            /** Previous Complete Retrieval */
+            previous_complete_retrieval: number | null;
+            /** Previous Pass Rate */
+            previous_pass_rate: number | null;
+        };
+        /** KnowledgeAnswerIn */
+        KnowledgeAnswerIn: {
+            /** Text */
+            text: string;
+        };
         /** KnowledgeBaseNode */
         "KnowledgeBaseNode-Input": {
             data?: components["schemas"]["KnowledgeBaseNodeData-Input"];
@@ -6768,6 +7655,110 @@ export interface components {
             retrieval: components["schemas"]["RagRetrieval-Output"];
         };
         /**
+         * KnowledgeChangeOut
+         * @description One source that changed between the live version and this one.
+         */
+        KnowledgeChangeOut: {
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "added" | "removed" | "edited" | "recut";
+            /** Diff */
+            diff: string[];
+            /**
+             * Lines Added
+             * @default 0
+             */
+            lines_added: number;
+            /**
+             * Lines Removed
+             * @default 0
+             */
+            lines_removed: number;
+            /** Name */
+            name: string;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Text Missing
+             * @default false
+             */
+            text_missing: boolean;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /** KnowledgeDeclineIn */
+        KnowledgeDeclineIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** KnowledgeRequestIn */
+        KnowledgeRequestIn: {
+            /** Asked Group Id */
+            asked_group_id?: string | null;
+            /** Asked User Id */
+            asked_user_id?: string | null;
+            /** Message Id */
+            message_id?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Question */
+            question: string;
+        };
+        /** KnowledgeRequestOut */
+        KnowledgeRequestOut: {
+            /** Answer Source Id */
+            answer_source_id: string | null;
+            /** Answered At */
+            answered_at: string | null;
+            /** Answered By Name */
+            answered_by_name: string | null;
+            /** Asked By Name */
+            asked_by_name: string | null;
+            /** Asked Kind */
+            asked_kind: ("user" | "group") | null;
+            /** Asked Name */
+            asked_name: string | null;
+            /**
+             * Assistant Id
+             * Format: uuid
+             */
+            assistant_id: string;
+            /** Assistant Name */
+            assistant_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Declined Reason
+             * @default
+             */
+            declined_reason: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string;
+            /** Question */
+            question: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "answered" | "declined";
+        };
+        /**
          * LeavingOut
          * @description What deactivating someone hands on, closes or revokes (7b.4).
          */
@@ -6784,6 +7775,121 @@ export interface components {
             open_invites: number;
             /** Pending Approvals */
             pending_approvals: number;
+        };
+        /** LibraryDriveOut */
+        LibraryDriveOut: {
+            /**
+             * Already
+             * @default 0
+             */
+            already: number;
+            /** Items */
+            items: components["schemas"]["LibraryItemOut"][];
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+        };
+        /** LibraryItemOut */
+        LibraryItemOut: {
+            /** Bytes */
+            bytes: number | null;
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By Name */
+            created_by_name: string | null;
+            /** Everyone */
+            everyone: boolean;
+            /** Group Ids */
+            group_ids: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            owner: components["schemas"]["SourceOwnerOut"] | null;
+            /** Review Due */
+            review_due: string | null;
+            /** Review Every Days */
+            review_every_days: number | null;
+            /**
+             * Review Overdue
+             * @default false
+             */
+            review_overdue: boolean;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            type: components["schemas"]["DataSourceType"];
+            /** Uri */
+            uri: string | null;
+            /** Used By */
+            used_by: components["schemas"]["LibraryUseOut"][];
+        };
+        /** LibraryReindexOut */
+        LibraryReindexOut: {
+            /** Queued */
+            queued: number;
+        };
+        /** LibraryRename */
+        LibraryRename: {
+            /** Name */
+            name: string;
+        };
+        /** LibraryTextIn */
+        LibraryTextIn: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+        };
+        /** LibraryUrlIn */
+        LibraryUrlIn: {
+            /** Name */
+            name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "url";
+            /** Url */
+            url: string;
+        };
+        /**
+         * LibraryUseOut
+         * @description One assistant's copy of the item, and how its indexing stands.
+         */
+        LibraryUseOut: {
+            /**
+             * Assistant Id
+             * Format: uuid
+             */
+            assistant_id: string;
+            /** Assistant Name */
+            assistant_name: string;
+            /**
+             * Data Source Id
+             * Format: uuid
+             */
+            data_source_id: string;
+            /** Error */
+            error: string | null;
+            status: components["schemas"]["DataSourceStatus"];
         };
         /** LinkTicketOut */
         LinkTicketOut: {
@@ -7681,6 +8787,16 @@ export interface components {
             review_emails: boolean;
             /** Sole Reviewer Self Approval */
             sole_reviewer_self_approval: boolean;
+            /**
+             * Spot Check Monthly Usd
+             * @default 5
+             */
+            spot_check_monthly_usd: number;
+            /**
+             * Spot Check Percent
+             * @default 0
+             */
+            spot_check_percent: number;
         };
         /**
          * OrgSettingsUpdate
@@ -7713,6 +8829,10 @@ export interface components {
             review_emails?: boolean | null;
             /** Sole Reviewer Self Approval */
             sole_reviewer_self_approval?: boolean | null;
+            /** Spot Check Monthly Usd */
+            spot_check_monthly_usd?: number | null;
+            /** Spot Check Percent */
+            spot_check_percent?: number | null;
         };
         /** OutcomeIn */
         OutcomeIn: {
@@ -8012,6 +9132,20 @@ export interface components {
             source: "model" | "template";
             validation: components["schemas"]["ValidationResult"];
         };
+        /**
+         * Playbook
+         * @description A procedure the agent follows when a request matches it
+         *     (`agent.caps_playbooks`). Only `name` and `when` are in the prompt; the
+         *     steps are read when needed. Part of the version, so approved with it.
+         */
+        Playbook: {
+            /** Name */
+            name: string;
+            /** Steps */
+            steps: string;
+            /** When */
+            when: string;
+        };
         /** Position */
         "Position-Input": {
             /**
@@ -8097,6 +9231,11 @@ export interface components {
              * @default true
              */
             password: boolean;
+            /**
+             * Signup
+             * @default true
+             */
+            signup: boolean;
         };
         /**
          * PublishRequest
@@ -8301,6 +9440,16 @@ export interface components {
              */
             top_k_sparse: number;
         };
+        /** RateLimitedOut */
+        RateLimitedOut: {
+            /** Attempts */
+            attempts: number;
+            /**
+             * Retry At
+             * Format: date-time
+             */
+            retry_at: string;
+        };
         /** ReadyResponse */
         ReadyResponse: {
             /** Checks */
@@ -8396,7 +9545,9 @@ export interface components {
             /** Question */
             question: string;
             /** Reasons */
-            reasons: ("thumbs_down" | "not_solved" | "failed" | "declined")[];
+            reasons: ("thumbs_down" | "not_solved" | "failed" | "declined" | "low_score")[];
+            /** Spot Check */
+            spot_check: components["schemas"]["SpotCheckScoreOut"][] | null;
             /**
              * State
              * @enum {string}
@@ -8699,6 +9850,116 @@ export interface components {
              */
             wall_clock_s: number;
         };
+        /** ScheduleIn */
+        ScheduleIn: {
+            /**
+             * At
+             * @description The time of day, "HH:MM".
+             */
+            at: string;
+            /**
+             * Audience
+             * @default me
+             * @enum {string}
+             */
+            audience: "me" | "group";
+            /**
+             * Cadence
+             * @enum {string}
+             */
+            cadence: "daily" | "weekdays" | "weekly";
+            /** Group Id */
+            group_id?: string | null;
+            /** Name */
+            name: string;
+            /** Prompt */
+            prompt: string;
+            /** Timezone */
+            timezone: string;
+            /** Weekday */
+            weekday?: number | null;
+        };
+        /** ScheduleOut */
+        ScheduleOut: {
+            /**
+             * Assistant Id
+             * Format: uuid
+             */
+            assistant_id: string;
+            /** Assistant Name */
+            assistant_name: string;
+            /** At */
+            at: string;
+            /**
+             * Audience
+             * @enum {string}
+             */
+            audience: "me" | "group";
+            /**
+             * Cadence
+             * @enum {string}
+             */
+            cadence: "daily" | "weekdays" | "weekly";
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By Name */
+            created_by_name: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Group Id */
+            group_id: string | null;
+            /** Group Name */
+            group_name: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Note */
+            last_note: string | null;
+            /** Last Run At */
+            last_run_at: string | null;
+            /** Last Status */
+            last_status: string | null;
+            /** Name */
+            name: string;
+            /** Next Run At */
+            next_run_at: string | null;
+            /** Prompt */
+            prompt: string;
+            /** Timezone */
+            timezone: string;
+            /** Weekday */
+            weekday: number | null;
+        };
+        /**
+         * ScheduleUpdate
+         * @description Only what is sent changes. The timing is sent whole, or not at all.
+         */
+        ScheduleUpdate: {
+            /** At */
+            at?: string | null;
+            /** Cadence */
+            cadence?: ("daily" | "weekdays" | "weekly") | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Prompt */
+            prompt?: string | null;
+            /** Timezone */
+            timezone?: string | null;
+            /** Weekday */
+            weekday?: number | null;
+        };
         /** ShareCreated */
         ShareCreated: {
             /**
@@ -8769,10 +10030,124 @@ export interface components {
          * @description Who may read a source. Nobody, if not everyone and no groups.
          */
         SourceAccess: {
+            /**
+             * Confirm Sensitive
+             * @default false
+             */
+            confirm_sensitive: boolean;
             /** Everyone */
             everyone: boolean;
             /** Group Ids */
             group_ids?: string[];
+        };
+        /**
+         * SourceOwnerOut
+         * @description Who owns a source: a member or a group, by name.
+         */
+        SourceOwnerOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "user" | "group";
+            /** Name */
+            name: string;
+        };
+        /**
+         * SourceStewardOut
+         * @description What an answer's citation shows about its source: who owns it, and
+         *     when its content was last checked.
+         */
+        SourceStewardOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            owner: components["schemas"]["SourceOwnerOut"] | null;
+            /** Review Due */
+            review_due: string | null;
+            /**
+             * Review Overdue
+             * @default false
+             */
+            review_overdue: boolean;
+            /** Reviewed At */
+            reviewed_at: string | null;
+        };
+        /**
+         * SourceStewardship
+         * @description Who owns a source (a member or a group, never both; neither is no
+         *     owner), and how often its content should be reviewed (null: never).
+         */
+        SourceStewardship: {
+            /** Owner Group Id */
+            owner_group_id?: string | null;
+            /** Owner User Id */
+            owner_user_id?: string | null;
+            /** Review Every Days */
+            review_every_days?: number | null;
+        };
+        /** SpotCheckScoreOut */
+        SpotCheckScoreOut: {
+            /** Dimension */
+            dimension: string;
+            /** Rationale */
+            rationale: string;
+            /** Score */
+            score: number;
+        };
+        /**
+         * SpotCheckTrendOut
+         * @description Scores only: never a question, an answer or the judge's reasons.
+         */
+        SpotCheckTrendOut: {
+            /** Failing Sources */
+            failing_sources: components["schemas"]["FailingSourceOut"][];
+            /** Monthly Usd */
+            monthly_usd: number | null;
+            /** Pass Score */
+            pass_score: number;
+            /** Percent */
+            percent: number;
+            /** Spent Usd */
+            spent_usd: number | null;
+            /** Versions */
+            versions: components["schemas"]["SpotCheckVersionOut"][];
+            /** Weeks */
+            weeks: components["schemas"]["SpotCheckWeekOut"][];
+        };
+        /** SpotCheckVersionOut */
+        SpotCheckVersionOut: {
+            /** Checked */
+            checked: number;
+            /** Passed */
+            passed: number;
+            /** Version Number */
+            version_number: number | null;
+        };
+        /** SpotCheckWeekOut */
+        SpotCheckWeekOut: {
+            /** Averages */
+            averages: {
+                [key: string]: number;
+            };
+            /** Checked */
+            checked: number;
+            /** Not Graded */
+            not_graded: number;
+            /** Passed */
+            passed: number;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
         };
         /** SubagentNode */
         "SubagentNode-Input": {
@@ -8898,6 +10273,8 @@ export interface components {
             failed: number;
             /** Finished At */
             finished_at: string | null;
+            /** Kinds */
+            kinds: components["schemas"]["KindScoreOut"][];
             /** Pass Rate */
             pass_rate: number | null;
             /**
@@ -9225,6 +10602,11 @@ export interface components {
              * @default false
              */
             approval: boolean;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
             /** Label */
             label: string;
         };
@@ -9346,7 +10728,11 @@ export interface components {
         VersionEvidenceOut: {
             /** Compared With */
             compared_with: number | null;
+            corrections: components["schemas"]["CorrectionsOut"];
             cost: components["schemas"]["CostForecastOut"];
+            impact: components["schemas"]["ImpactOut"] | null;
+            /** Knowledge Changes */
+            knowledge_changes: components["schemas"]["KnowledgeChangeOut"][];
             /** Notes */
             notes: string[];
             safety: components["schemas"]["SafetyOut"];
@@ -10600,6 +11986,40 @@ export interface operations {
             };
         };
     };
+    mark_source_reviewed_api_v1_assistants__assistant_id__data_sources__data_source_id__reviewed_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+                data_source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataSourceSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_source_access_api_v1_assistants__assistant_id__data_sources__data_source_id__access_put: {
         parameters: {
             query?: never;
@@ -10659,6 +12079,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContentUrl"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_source_stewardship_api_v1_assistants__assistant_id__data_sources__data_source_id__stewardship_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+                data_source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceStewardship"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataSourceSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_drive_sources_api_v1_assistants__assistant_id__data_sources_google_drive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDriveSources"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveAddOut"];
                 };
             };
             /** @description Validation Error */
@@ -11524,6 +13019,110 @@ export interface operations {
             };
         };
     };
+    for_assistant_api_v1_assistants__assistant_id__knowledge_requests_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeRequestOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_v1_assistants__assistant_id__knowledge_requests_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attach_library_item_api_v1_assistants__assistant_id__library__library_item_id__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+                library_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataSourceSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_listing_api_v1_assistants__assistant_id__listing_get: {
         parameters: {
             query?: never;
@@ -12102,6 +13701,179 @@ export interface operations {
             };
         };
     };
+    assistant_schedules_api_v1_assistants__assistant_id__schedules_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_schedule_api_v1_assistants__assistant_id__schedules_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    source_stewards_api_v1_assistants__assistant_id__source_stewards_get: {
+        parameters: {
+            query?: {
+                ids?: string[] | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceStewardOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    spot_check_trend_api_v1_assistants__assistant_id__spot_checks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpotCheckTrendOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    failing_spot_checks_api_v1_assistants__assistant_id__spot_checks_failing_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailingCheckOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     assistant_traffic_api_v1_assistants__assistant_id__traffic_get: {
         parameters: {
             query?: {
@@ -12374,6 +14146,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionEvidenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_version_impact_api_v1_assistants__assistant_id__versions__number__impact_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                assistant_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpactOut"];
                 };
             };
             /** @description Validation Error */
@@ -13879,13 +15685,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The image itself. */
+            /** @description The image or file itself. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "image/*": unknown;
+                    "*/*": unknown;
                 };
             };
             /** @description Validation Error */
@@ -14763,6 +16569,38 @@ export interface operations {
             };
         };
     };
+    google_drive_status_api_v1_google_drive_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-org-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_invite_api_v1_invites__token__get: {
         parameters: {
             query?: never;
@@ -14814,6 +16652,493 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InviteAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mine_api_v1_knowledge_requests_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-org-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeRequestOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_api_v1_knowledge_requests__request_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_api_v1_knowledge_requests__request_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeDeclineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_library_api_v1_library_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-org-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_library_item_api_v1_library_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-org-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryUrlIn"] | components["schemas"]["LibraryTextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_library_item_api_v1_library__library_item_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                library_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_library_item_api_v1_library__library_item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                library_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_library_item_api_v1_library__library_item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                library_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reindex_library_item_api_v1_library__library_item_id__reindex_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                library_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryReindexOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_library_reviewed_api_v1_library__library_item_id__reviewed_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                library_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_library_access_api_v1_library__library_item_id__access_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                library_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceAccess"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_library_stewardship_api_v1_library__library_item_id__stewardship_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                library_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceStewardship"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_library_drive_api_v1_library_google_drive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-org-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDriveSources"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryDriveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_library_item_api_v1_library_upload_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-org-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_library_item_api_v1_library_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItemOut"];
                 };
             };
             /** @description Validation Error */
@@ -16549,6 +18874,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipelineSuggestion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_schedules_api_v1_schedules_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-org-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_schedule_api_v1_schedules__schedule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_schedule_api_v1_schedules__schedule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_schedule_now_api_v1_schedules__schedule_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"];
                 };
             };
             /** @description Validation Error */

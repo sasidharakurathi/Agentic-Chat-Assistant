@@ -21,6 +21,15 @@ def app_link(path: str) -> str:
     return f"{settings.app_base_url.rstrip('/')}/{path.lstrip('/')}"
 
 
+#: The roles as the app names them (the web's `ROLE_WORDS`), with an article.
+ROLE_WORDS = {
+    "owner": "an Owner",
+    "admin": "an Admin",
+    "member": "a Builder",
+    "employee": "an Employee",
+}
+
+
 def invite(
     *, to: str, org_name: str, role: str, inviter: str, link: str, expires: datetime
 ) -> Mail:
@@ -30,7 +39,8 @@ def invite(
         kind="invite",
         subject=f"You're invited to {org} on Assistant Studio",
         text=(
-            f"{by} invited you to join {org} on Assistant Studio as {role}.\n\n"
+            f"{by} invited you to join {org} on Assistant Studio as "
+            f"{ROLE_WORDS.get(role, role)}.\n\n"
             f"Open this link to create your account or sign in:\n{link}\n\n"
             f"It works once, and until {expires:%d %b %Y}. If you weren't expecting it, "
             "ignore this email." + FOOTER
@@ -77,11 +87,14 @@ def approval_waiting(
         subject=(
             f"Reminder: {reference} from {who} still waits"
             if reminder
-            else f"{name}: {who} asks for {thing} ({reference})"
+            # The title is an action's own ("Close a ticket") or a kind of
+            # change ("A database change"): said as a label, it reads as either.
+            else f"{name}: {thing} ({reference}), asked by {who}"
         ),
         text=(
-            f"{who} asked {name} for {thing} ({reference}). You're one of the people who "
-            f"decide it.{until} Nothing happens until someone does.\n\n"
+            f"{who}'s request to {name} waits for a decision: {thing} ({reference}). "
+            f"You're one of the people who decide it.{until} Nothing happens until "
+            "someone does.\n\n"
             f"Open it in Assistant Studio to decide:\n{app_link(f'/approvals/{approval_id}')}"
             + FOOTER
         ),
@@ -127,7 +140,7 @@ def approval_outcome(
         kind="approval_outcome",
         subject=f"{reference}: your request {said}",
         text=(
-            f"Your request to {name} for {thing} ({reference}) {said}.\n\n"
+            f"Your request {reference} to {name} ({thing}) {said}.\n\n"
             f"See where it stands:\n{link}" + FOOTER
         ),
     )
@@ -150,6 +163,76 @@ def version_reviewed(
         text=(
             f"Version {number} of {name} was {outcome}. {then}\n\n"
             f"{app_link(f'/assistants/{assistant_id}/build?tab=history')}" + FOOTER
+        ),
+    )
+
+
+def source_review_due(
+    *, to: str, source_name: str, assistant_name: str, due: datetime, assistant_id: str
+) -> Mail:
+    """A knowledge source this person owns is due for its review."""
+    source, name = clean_field(source_name), clean_field(assistant_name)
+    return Mail(
+        to=to,
+        kind="source_review_due",
+        subject=f"Time to review {source} ({name})",
+        text=(
+            f"You own {source}, which {name} answers from. Its review was due on "
+            f"{due:%d %b %Y}. Check it still says what is true, then mark it reviewed "
+            "on the Sources tab (or reindex it with the new version first).\n\n"
+            f"{app_link(f'/assistants/{assistant_id}/build?tab=sources')}" + FOOTER
+        ),
+    )
+
+
+def library_review_due(*, to: str, item_name: str, due: datetime) -> Mail:
+    """A library item this person owns is due for its review."""
+    item = clean_field(item_name)
+    return Mail(
+        to=to,
+        kind="library_review_due",
+        subject=f"Time to review {item} (library)",
+        text=(
+            f"You own {item} in the knowledge library. Its review was due on "
+            f"{due:%d %b %Y}. Check it still says what is true, then mark it reviewed in "
+            "the library: every assistant that uses it is updated.\n\n"
+            + f"{app_link('/library')}"
+            + FOOTER
+        ),
+    )
+
+
+def knowledge_request(*, to: str, assistant_name: str, asker: str) -> Mail:
+    """A question the assistant couldn't answer, put to this person. The
+    question itself stays in the app."""
+    name, by = clean_field(assistant_name), clean_field(asker)
+    return Mail(
+        to=to,
+        kind="knowledge_request",
+        subject=f"{by} asks you a question for {name}",
+        text=(
+            f"{name} couldn't answer something, and {by} thinks you can. Your answer "
+            "becomes part of what it knows, once a new version is approved." + "\n\n"
+            f"{app_link('/questions')}" + FOOTER
+        ),
+    )
+
+
+def schedule_ready(
+    *, to: str, assistant_name: str, schedule_name: str, assistant_id: str, conversation_id: str
+) -> Mail:
+    """A scheduled question was answered (`services.schedules`). The answer
+    stays in the app, like every conversation."""
+    name, what = clean_field(assistant_name), clean_field(schedule_name)
+    return Mail(
+        to=to,
+        kind="schedule_ready",
+        subject=f"{what}: your update from {name} is ready",
+        text=(
+            f"{name} has answered your scheduled question, {what}. Read it in Chat, "
+            "where you can reply to it.\n\n"
+            f"{app_link(f'/assistants/{assistant_id}/chat?conversation={conversation_id}')}"
+            + FOOTER
         ),
     )
 

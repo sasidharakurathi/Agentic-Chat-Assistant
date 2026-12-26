@@ -38,6 +38,8 @@ class ChatConversationOut(ApiModel):
     title: str
     created_at: datetime
     last_message_at: datetime | None = None
+    #: The schedule that started it (`services.schedules`), if one did.
+    schedule_id: uuid.UUID | None = None
 
 
 class ChatHelpOut(ApiModel):

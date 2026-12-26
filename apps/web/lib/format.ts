@@ -14,6 +14,14 @@ export function formatUsd(amount: number | string): string {
   return `$${n.toFixed(2)}`;
 }
 
+/** A file's size: "950 B", "12.3 KB", "4.2 MB". Null for none. */
+export function formatBytes(n: number | null | undefined): string | null {
+  if (n == null) return null;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 /** 950 -> "950", 12_345 -> "12.3k", 2_500_000 -> "2.5M". */
 export function formatCount(n: number): string {
   if (n < 1000) return String(n);

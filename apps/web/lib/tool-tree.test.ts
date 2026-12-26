@@ -43,6 +43,7 @@ describe("permissionText", () => {
     expect(permissionText("refused")).toBe("Not allowed by this assistant's rules");
     // Phase 9.1: the call was stored as a request, not run in its turn.
     expect(permissionText("queued")).toBe("Saved as a request: it runs once someone decides");
+    expect(permissionText("held")).toBe("Not run: waiting for the request first");
     expect(permissionText(null)).toBeNull();
   });
 });

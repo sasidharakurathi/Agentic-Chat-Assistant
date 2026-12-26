@@ -29,12 +29,14 @@ NO_WORKER = "The background worker couldn't be reached, so the run didn't start.
 
 
 async def list_suites(session: AsyncSession, assistant_id: uuid.UUID) -> list[EvalSuite]:
+    """The builders' suites: an answer impact preview's hidden one is left
+    out (`services.impact`)."""
     rows = await session.scalars(
         select(EvalSuite)
         .where(EvalSuite.assistant_id == assistant_id)
         .order_by(EvalSuite.created_at)
     )
-    return list(rows.all())
+    return [s for s in rows.all() if (s.config or {}).get("purpose") != "impact"]
 
 
 async def case_counts(session: AsyncSession, suite_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:

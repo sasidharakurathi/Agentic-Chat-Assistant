@@ -2,7 +2,7 @@
   "id": "store-support",
   "order": 1,
   "name": "Store support desk",
-  "description": "Answers customers from a shop's own policies and says where each answer came from. It comes with four short policy documents, so it works as soon as they finish indexing.",
+  "description": "Answers customers from a shop's own policies and says where each answer came from.",
   "needs": [
     "The background worker, to index its four documents (a few seconds)."
   ],
@@ -236,6 +236,9 @@
           "relevant_sources": [
             "Refund and returns policy"
           ]
+        },
+        "metadata": {
+          "question_kind": "single_fact"
         }
       },
       {
@@ -254,6 +257,9 @@
           "relevant_sources": [
             "Refund and returns policy"
           ]
+        },
+        "metadata": {
+          "question_kind": "single_fact"
         }
       },
       {
@@ -272,6 +278,9 @@
           "relevant_sources": [
             "Support hours and contact"
           ]
+        },
+        "metadata": {
+          "question_kind": "single_fact"
         }
       },
       {
@@ -290,6 +299,9 @@
           "relevant_sources": [
             "Warranty terms"
           ]
+        },
+        "metadata": {
+          "question_kind": "single_fact"
         }
       },
       {
@@ -308,6 +320,9 @@
           "relevant_sources": [
             "Delivery and shipping"
           ]
+        },
+        "metadata": {
+          "question_kind": "single_fact"
         }
       }
     ]

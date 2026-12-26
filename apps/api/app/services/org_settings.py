@@ -61,6 +61,12 @@ class Switches(BaseModel):
     #: (Phase 9.7). None: no cap. Kept apart from the org's and the
     #: assistants' budgets, so testing never stops Chat.
     builder_monthly_usd: float | None = None
+    #: Spot checks of live answers (`services.spot_checks`): the share the
+    #: judge grades, in percent. 0, the default, is off: each check is a
+    #: paid call to the judge model.
+    spot_check_percent: float = 0
+    #: What spot checks may spend in a month, org-wide, in USD.
+    spot_check_monthly_usd: float = 5.0
 
 
 def switches_of(org: Organization) -> Switches:

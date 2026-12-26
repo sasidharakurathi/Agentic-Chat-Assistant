@@ -59,9 +59,11 @@ function StepList({ label, children }: { label: string; children: ReactNode[] })
 }
 
 /** Whether a finished call went wrong, in a word. A call stored as a
- *  request (Phase 9.1) didn't go wrong: it waits, and its card says so. */
+ *  request (Phase 9.1), or held back behind one, didn't go wrong: it
+ *  waits, and its card says so. */
 function failedWord(status?: string, permission?: string | null): string | null {
-  if (!status || status === "success" || permission === "queued") return null;
+  if (!status || status === "success" || permission === "queued" || permission === "held")
+    return null;
   return status === "error" ? "Failed" : "Didn't finish";
 }
 
@@ -95,6 +97,7 @@ export function ToolCallCard({
   const running = live && !call.status && call.output == null;
   const failed = failedWord(call.status, call.permission);
   const saved = call.permission === "queued";
+  const held = call.permission === "held";
   const permission = permissionText(call.permission);
   const hasInput = Object.keys(input).length > 0;
 
@@ -133,6 +136,12 @@ export function ToolCallCard({
               Saved as a request
             </span>
           )}
+          {held && (
+            <span className="text-small text-muted-foreground inline-flex shrink-0 items-center gap-1.5">
+              <Lamp tone="neutral" />
+              After the request
+            </span>
+          )}
           {call.duration_ms != null && (
             <span className="num text-small text-muted-foreground shrink-0 text-right">
               {formatMs(call.duration_ms)}
@@ -147,7 +156,11 @@ export function ToolCallCard({
         {open && (
           <div id={bodyId} className="mt-1 mb-3 flex flex-col gap-3">
             {permission && <p className="text-small text-muted-foreground">{permission}.</p>}
-            {sql ? (
+            {call.withheld ? (
+              <p className="text-small text-muted-foreground">
+                What it looked up and found is shown to the people who build this assistant.
+              </p>
+            ) : sql ? (
               // The SQL that ran, not a JSON blob with the statement buried
               // inside it.
               <Part title="SQL">
@@ -180,7 +193,7 @@ export function ToolCallCard({
                 </div>
               </Part>
             )}
-            {call.output != null && (
+            {call.output != null && !call.withheld && (
               <Part title="Result">
                 {rows ? (
                   <ResultTable rows={rows} />

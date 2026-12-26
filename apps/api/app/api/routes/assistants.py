@@ -24,7 +24,7 @@ from app.graph.compile import GraphCompileError, compile_graph
 from app.graph.nodes import Graph
 from app.graph.validate import ValidationResult
 from app.models.enums import MemberRole
-from app.schemas.approval_evidence import VersionEvidenceOut
+from app.schemas.approval_evidence import ImpactOut, VersionEvidenceOut
 from app.schemas.assistant import (
     ApproveRequest,
     ArchiveRequest,
@@ -53,6 +53,7 @@ from app.services import approval_evidence as evidence_svc
 from app.services import assistants as svc
 from app.services import audit, editors
 from app.services import feedback as feedback_service
+from app.services import impact as impact_svc
 from app.services import listing as listing_service
 from app.services import samples as samples_svc
 
@@ -402,6 +403,25 @@ async def version_evidence(
     unapproved write" safety line and a cost forecast for `per_month`
     conversations. For the people who review: read-only, so not audited."""
     return await evidence_svc.evidence(session, ctx.assistant, number, per_month=per_month)
+
+
+@router.post(
+    "/{assistant_id}/versions/{number}/impact",
+    response_model=ImpactOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def preview_version_impact(
+    ctx: AdminAssistantCtx, session: SessionDep, ip: ClientIP, number: int
+) -> ImpactOut:
+    """Ask the same questions of the live version and this one, and say
+    which answers change (`services.impact`): the eval cases, and what people
+    sent through the review queue. Spends like an eval run; audited."""
+    version = await svc.get_version(session, ctx.assistant.id, number)
+    live = await evidence_svc.compared_with(session, ctx.assistant, version)
+    suite = await impact_svc.start(
+        session, ctx.assistant, version, live, actor_id=ctx.membership.user_id, ip=ip
+    )
+    return ImpactOut.model_validate(suite.config or {})
 
 
 @router.get("/{assistant_id}/versions/{number}", response_model=VersionDetail)

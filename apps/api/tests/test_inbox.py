@@ -99,6 +99,7 @@ async def test_my_requests_decided_by_me_and_the_whole_organisation(
     # SQLite's timestamps are whole seconds: newest-first needs them apart.
     await asyncio.sleep(1.1)
     _, second = await _ask(client, org, aid)
+    await asyncio.sleep(1.1)  # and Sam's after Pat's second, for the whole list's order
     _, sams = await _ask(client, org, aid, who="sam")
     await decide(client, org.h("admin"), first, "denied")
 

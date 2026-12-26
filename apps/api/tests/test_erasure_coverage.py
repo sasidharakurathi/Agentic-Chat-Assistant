@@ -32,6 +32,7 @@ from app.models.feedback import MessageFeedback
 from app.models.memory import MemoryFile
 from app.models.retention import Erasure
 from app.models.review import ReviewItem
+from app.models.schedule import Schedule
 from app.services import retention
 from httpx import AsyncClient
 from sqlalchemy import func, select, update
@@ -120,6 +121,19 @@ async def test_erasing_a_person_reaches_everything_and_says_what_went(
     traces = await _count(Run, Run.conversation_id == uuid.UUID(cid))
     assert traces >= 1
     other, _ = await _chat(client, org, "emp2", aid, "Printer?")
+    # A schedule of their own: a question in their words.
+    scheduled = await client.post(
+        f"{API}/assistants/{aid}/schedules",
+        json={
+            "name": "Wi-Fi check",
+            "prompt": "Is the Wi-Fi up?",
+            "cadence": "daily",
+            "at": "09:00",
+            "timezone": "Asia/Kolkata",
+        },
+        headers=org.h("emp1"),
+    )
+    assert scheduled.status_code == 201, scheduled.text
 
     user = org.people["emp1"].user_id
     r = await client.post(
@@ -143,6 +157,7 @@ async def test_erasing_a_person_reaches_everything_and_says_what_went(
         (ReviewItem, ReviewItem.message_id == uuid.UUID(mid)),
         (MemoryFile, MemoryFile.owner_key == f"conv:{cid}"),
         (MemoryFile, MemoryFile.owner_key == f"user:{user}"),
+        (Schedule, Schedule.id == uuid.UUID(scheduled.json()["id"])),
     ):
         assert await _count(model, where) == 0, model.__name__
     # Someone else's conversation stays.
@@ -162,6 +177,7 @@ async def test_erasing_a_person_reaches_everything_and_says_what_went(
     assert details["feedback"] == 1
     assert details["review_items"] == 1
     assert details["conversation_memories"] == 1
+    assert details["schedules"] == 1
 
     listed = await client.get(f"{API}/orgs/{org.id}/erasures", headers=org.h("owner"))
     assert listed.status_code == 200, listed.text

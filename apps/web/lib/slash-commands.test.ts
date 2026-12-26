@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { conversationMarkdown, parseInput, suggestCommands } from "./slash-commands";
+import { parseInput, suggestCommands } from "./slash-commands";
 
 describe("parseInput", () => {
   it("treats ordinary text as a message", () => {
@@ -38,15 +38,5 @@ describe("suggestCommands", () => {
     expect(suggestCommands("hello")).toEqual([]);
     expect(suggestCommands("//x")).toEqual([]);
     expect(suggestCommands("/rename x")).toEqual([]);
-  });
-});
-
-describe("conversationMarkdown", () => {
-  it("writes a heading per message, in order", () => {
-    const md = conversationMarkdown("Maths", [
-      { role: "user", content: "calculate 21 + 21" },
-      { role: "assistant", content: "42 " },
-    ]);
-    expect(md).toBe("# Maths\n\n## You\n\ncalculate 21 + 21\n\n## Assistant\n\n42\n");
   });
 });

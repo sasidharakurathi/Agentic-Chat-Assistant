@@ -8,6 +8,7 @@ that one by the ``arq`` CLI.
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 
 from arq import ArqRedis, create_pool
 from arq.connections import RedisSettings
@@ -31,21 +32,40 @@ async def get_queue() -> ArqRedis:
     return _state.pool
 
 
-async def enqueue_ingest(data_source_id: uuid.UUID) -> bool:
+async def enqueue_ingest(data_source_id: uuid.UUID, *, defer_s: float = 0) -> bool:
     """Queue an ingestion; False if the queue could not be reached.
+    `defer_s`: start it no sooner than this (a source waiting out the
+    embedding provider's rate limit, `rag.ingest`).
 
     A queue outage doesn't fail the request that created or edited the data
     source (the upload is saved either way), but the caller must not leave
     the source saying "pending": nothing would ever pick it up. See
-    ``services.data_sources._queue``."""
+    ``services.data_sources.queue_ingest``."""
     try:
         queue = await get_queue()
-        await queue.enqueue_job("ingest_data_source_job", str(data_source_id))
+        await queue.enqueue_job(
+            "ingest_data_source_job",
+            str(data_source_id),
+            _defer_by=timedelta(seconds=defer_s) if defer_s > 0 else None,
+        )
     except Exception as exc:
         log.warning("enqueue_ingest_failed", data_source_id=str(data_source_id), error=str(exc))
         _state.pool = None  # reconnect next time rather than reuse a broken pool
         return False
     return True
+
+
+async def enqueue_conflict_check(data_source_id: uuid.UUID) -> None:
+    """Best-effort: a source not checked for contradictions just shows no
+    findings (`rag.conflicts`)."""
+    try:
+        queue = await get_queue()
+        await queue.enqueue_job("check_conflicts_job", str(data_source_id))
+    except Exception as exc:
+        log.warning(
+            "enqueue_conflict_check_failed", data_source_id=str(data_source_id), error=str(exc)
+        )
+        _state.pool = None
 
 
 async def enqueue_schema_refresh(connection_id: uuid.UUID) -> None:
@@ -102,6 +122,19 @@ async def enqueue_summary(conversation_id: uuid.UUID, version: int) -> bool:
         )
     except Exception as exc:
         log.warning("enqueue_summary_failed", conversation_id=str(conversation_id), error=str(exc))
+        _state.pool = None
+        return False
+    return True
+
+
+async def enqueue_impact(suite_id: uuid.UUID) -> bool:
+    """Queue an answer impact preview (`services.impact`); False if the queue
+    is down, so it can say so instead of waiting for ever."""
+    try:
+        queue = await get_queue()
+        await queue.enqueue_job("impact_preview_job", str(suite_id), _job_id=f"impact:{suite_id}")
+    except Exception as exc:
+        log.warning("enqueue_impact_failed", suite_id=str(suite_id), error=str(exc))
         _state.pool = None
         return False
     return True

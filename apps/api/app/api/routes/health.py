@@ -10,13 +10,12 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import __version__
 from app.agent.driver import ClaudeSDKDriver, get_driver
-from app.api.deps import SessionDep
 from app.config import settings
 from app.db.redis import get_redis
+from app.db.session import get_engine
 from app.logging import get_logger
 from app.observability import collect, metrics
 from app.schemas.common import HealthResponse, ReadyResponse
@@ -82,8 +81,12 @@ def claude_cli_path() -> str | None:
     return shutil.which("claude")
 
 
-async def _database(session: AsyncSession) -> str:
-    await session.execute(text("SELECT 1"))
+async def _database() -> str:
+    """On a connection of its own: run on the request's session, a check
+    cancelled at its timeout left that session's transaction broken, and the
+    request ended in a 500 instead of the 503 it should report."""
+    async with get_engine().connect() as conn:
+        await conn.execute(text("SELECT 1"))
     return "ok"
 
 
@@ -142,7 +145,7 @@ async def _run(name: str, check: Callable[[], Awaitable[str]]) -> tuple[str, str
 
 
 @router.get("/readyz", response_model=ReadyResponse)
-async def readyz(session: SessionDep, response: Response) -> ReadyResponse:
+async def readyz(response: Response) -> ReadyResponse:
     """Readiness: database, Redis, object storage and (when the real driver
     would run) the Claude CLI, checked concurrently, each within
     `CHECK_TIMEOUT_S`. It used to check the database only.
@@ -150,7 +153,7 @@ async def readyz(session: SessionDep, response: Response) -> ReadyResponse:
     503 when a critical check fails; 200 "degraded" when only a non-critical
     one does; 200 "ok" otherwise. Each check's result is in `checks`."""
     results = await asyncio.gather(
-        _run("database", lambda: _database(session)),
+        _run("database", _database),
         _run("redis", _redis),
         _run("storage", _storage),
         _run("agent_cli", _agent_cli),

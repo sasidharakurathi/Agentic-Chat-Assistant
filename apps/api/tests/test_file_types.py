@@ -98,6 +98,9 @@ ACTIVE = ("text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "ap
         ("p.md", b"# x"),
         ("p.txt", b"x"),
     ],
+    # Named by file: the .docx zip carries the time it was built, so its bytes
+    # differ in each `pytest -n` worker, and xdist needs the same names in all.
+    ids=["pdf", "docx", "html", "md", "txt"],
 )
 def test_no_kind_upload_can_produce_is_ever_served_as_an_active_type(
     name: str, body: bytes

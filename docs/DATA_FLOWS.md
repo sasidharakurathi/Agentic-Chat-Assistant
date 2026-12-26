@@ -21,6 +21,7 @@ when they change.
 | **Remote MCP servers** | What the assistant sends each tool | Only assistants that use one | Per assistant |
 | **Company systems** (HTTP connections, Phase 9.3) | The values of each declared call, and, when the connection says who is asking, the person's email, name and id; only to that system's host, which is usually inside the building (an internal destination) | Only assistants with calls on a connection | Per assistant; the owner's **Internal destinations** decide which internal systems can be reached at all |
 | **Google** (sign-in) | Who you are: the account's id, email and domain | Signing in with Google | Leave `GOOGLE_CLIENT_ID` empty |
+| **Google Drive** (knowledge) | The ids of the files and folders builders added, asked as the platform's service account; the files' content comes back | Adding a Drive source, and the hourly sync | Leave `GOOGLE_DRIVE_CREDENTIALS_JSON` empty |
 | **Your mail server** (Gmail SMTP, or another) | Invites, review and approval notifications, password links. Never what anyone wrote in a conversation | Each email | Leave `SMTP_HOST` empty (`MAIL_BACKEND=log`) |
 | **Langfuse** (tracing) | A trace of each answer: ids, model, tokens, cost, tool names and timings; messages and answers too only with `TRACE_CONTENT=full` (off by default in production) | Only when `LANGFUSE_HOST` is set | Leave it empty, or self-host it |
 

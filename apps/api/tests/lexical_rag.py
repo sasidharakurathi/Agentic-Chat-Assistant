@@ -134,6 +134,7 @@ class LexicalStore:
         top_k: int,
         source_ids: list[uuid.UUID] | None = None,
         document_ids: list[uuid.UUID] | None = None,
+        embedding_model: str | None = None,
     ) -> list[ScoredChunk]:
         chunks = await self._chunks(session, assistant_id, source_ids, document_ids)
         ranked = sorted(

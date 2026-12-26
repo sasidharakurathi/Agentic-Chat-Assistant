@@ -57,87 +57,94 @@ export function AnalyticsPanel({ assistantId }: { assistantId: string }) {
   const before = data?.previous;
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="flex max-w-200 flex-col gap-8">
-      <SectionHeading
-        level={2}
-        id={`${id}-heading`}
-        title="Analytics"
-        description="How its conversations in Chat went. A conversation counts as resolved only when the person said it solved their question. Previews and evals aren't counted."
-        actions={
-          <Segmented
-            label="Period"
-            value={period}
-            onChange={setPeriod}
-            options={PERIODS.map((p) => ({ value: p.value, label: p.label }))}
-          />
-        }
-      />
+    <div className="min-h-0 flex-1 overflow-auto px-4 py-6 md:px-6 lg:px-8">
+      <section
+        aria-labelledby={`${id}-heading`}
+        className="mx-auto flex w-full max-w-200 flex-col gap-8"
+      >
+        <SectionHeading
+          level={2}
+          id={`${id}-heading`}
+          title="Analytics"
+          description="How its conversations in Chat went. A conversation counts as resolved only when the person said it solved their question. Previews and evals aren't counted."
+          actions={
+            <Segmented
+              label="Period"
+              value={period}
+              onChange={setPeriod}
+              options={PERIODS.map((p) => ({ value: p.value, label: p.label }))}
+            />
+          }
+        />
 
-      {error && <Alert>{error}</Alert>}
-      {!data && !error && <Loading what="analytics" rows={3} />}
+        {error && <Alert>{error}</Alert>}
+        {!data && !error && <Loading what="analytics" rows={3} />}
 
-      {data && now && before && (
-        <>
-          <dl className="border-border grid grid-cols-1 border-t sm:grid-cols-2 lg:grid-cols-4">
-            <Figure
-              label="Conversations"
-              value={String(now.conversations)}
-              change={compareWords(now.conversations, before.conversations, days)}
-            />
-            <Figure
-              label="Resolved"
-              value={percent(now.resolution_rate)}
-              detail={rateWords(now)}
-              change={compareWords(now.resolution_rate, before.resolution_rate, days, (r) =>
-                percent(r),
+        {data && now && before && (
+          <>
+            <dl className="border-border grid grid-cols-1 border-t sm:grid-cols-2 lg:grid-cols-4">
+              <Figure
+                label="Conversations"
+                value={String(now.conversations)}
+                change={compareWords(now.conversations, before.conversations, days)}
+              />
+              <Figure
+                label="Resolved"
+                value={percent(now.resolution_rate)}
+                detail={rateWords(now)}
+                change={compareWords(now.resolution_rate, before.resolution_rate, days, (r) =>
+                  percent(r),
+                )}
+              />
+              <Figure
+                label="Spend"
+                value={formatUsd(now.spend_usd)}
+                change={compareWords(now.spend_usd, before.spend_usd, days, formatUsd)}
+              />
+              <Figure
+                label="Cost per resolved conversation"
+                value={usd(now.cost_per_resolved_usd)}
+                change={compareWords(
+                  now.cost_per_resolved_usd,
+                  before.cost_per_resolved_usd,
+                  days,
+                  formatUsd,
+                )}
+              />
+            </dl>
+            <p>
+              {verdictWords(now)}{" "}
+              {now.conversations > 0 && (
+                <span className="text-muted-foreground">
+                  {now.people} {now.people === 1 ? "person" : "people"} started them;{" "}
+                  {now.with_errors} had an error.
+                </span>
               )}
-            />
-            <Figure
-              label="Spend"
-              value={formatUsd(now.spend_usd)}
-              change={compareWords(now.spend_usd, before.spend_usd, days, formatUsd)}
-            />
-            <Figure
-              label="Cost per resolved conversation"
-              value={usd(now.cost_per_resolved_usd)}
-              change={compareWords(
-                now.cost_per_resolved_usd,
-                before.cost_per_resolved_usd,
-                days,
-                formatUsd,
-              )}
-            />
-          </dl>
-          <p>
-            {verdictWords(now)}{" "}
-            {now.conversations > 0 && (
-              <span className="text-muted-foreground">
-                {now.people} {now.people === 1 ? "person" : "people"} started them;{" "}
-                {now.with_errors} had an error.
-              </span>
-            )}
-          </p>
-          <DailyChart series={data.series} />
-          <details className="text-small text-muted-foreground max-w-[60ch]">
-            <summary className="cursor-pointer">How these are counted</summary>
-            <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
-              <li>Resolved: the person answered yes to &ldquo;Did this solve it?&rdquo;</li>
-              <li>
-                Not resolved: they answered no, or gave an answer a thumbs down and never said yes.
-              </li>
-              <li>No verdict: they didn&rsquo;t say. That counts as neither.</li>
-              <li>
-                The resolved rate is of the people who said. Spend is what these conversations cost
-                in the period, divided by the resolved ones for the cost per resolved conversation.
-              </li>
-              <li>
-                Days are UTC days, ending today. The change is against the period just before.
-              </li>
-            </ul>
-          </details>
-        </>
-      )}
-    </section>
+            </p>
+            <DailyChart series={data.series} />
+            <details className="text-small text-muted-foreground max-w-[60ch]">
+              <summary className="cursor-pointer">How these are counted</summary>
+              <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+                <li>Resolved: the person answered yes to &ldquo;Did this solve it?&rdquo;</li>
+                <li>
+                  Not resolved: they answered no, or gave an answer a thumbs down and never said
+                  yes.
+                </li>
+                <li>No verdict: they didn&rsquo;t say. That counts as neither.</li>
+                <li>
+                  The resolved rate is of the people who said. Spend is what these conversations
+                  cost in the period, divided by the resolved ones for the cost per resolved
+                  conversation.
+                </li>
+                <li>
+                  Days are UTC days, ending today. The change is against the period just before.
+                </li>
+              </ul>
+            </details>
+          </>
+        )}
+      </section>
+    </div>
   );
 }
 

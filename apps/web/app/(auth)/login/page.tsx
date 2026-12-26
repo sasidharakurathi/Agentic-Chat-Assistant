@@ -17,6 +17,7 @@ import { TwoFactorStep } from "@/components/auth/TwoFactorStep";
 import { safeNext, useAuth } from "@/lib/auth";
 import { googleError } from "@/lib/google";
 import { inviteTokenFrom } from "@/lib/safe-next";
+import { useSignupOpen } from "@/lib/use-signup-open";
 
 import { AuthCard } from "../auth-card";
 
@@ -38,6 +39,9 @@ function LoginForm() {
   // Back from Google with a refusal (Phase 8.3): say why.
   const googleProblem = googleError(search.get("google"));
   const withNext = (path: string) => (next ? `${path}?next=${encodeURIComponent(next)}` : path);
+  // Sign-up is by invite on a company's server: an invite link brings its
+  // token along, and anyone else is told how to get one.
+  const signupOpen = useSignupOpen();
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -119,15 +123,21 @@ function LoginForm() {
                 Forgot your password?
               </Link>
             </p>
-            <p className="text-muted-foreground text-sm">
-              No account?{" "}
-              <Link
-                href={withNext("/register")}
-                className="text-foreground rounded-sm font-medium underline decoration-1 underline-offset-[3px] hover:decoration-2"
-              >
-                Create one
-              </Link>
-            </p>
+            {signupOpen || inviteTokenFrom(next) ? (
+              <p className="text-muted-foreground text-sm">
+                No account?{" "}
+                <Link
+                  href={withNext("/register")}
+                  className="text-foreground rounded-sm font-medium underline decoration-1 underline-offset-[3px] hover:decoration-2"
+                >
+                  Create one
+                </Link>
+              </p>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                No account? Ask an admin to invite you.
+              </p>
+            )}
           </div>
         )}
       </CardContent>

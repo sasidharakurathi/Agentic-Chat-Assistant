@@ -30,6 +30,7 @@ Each is a `handoffs` row and a `conversation.handoff` audit entry.
 
 from __future__ import annotations
 
+import json
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -102,6 +103,11 @@ def summarize(
         lines.append(f"{who}: {note}")
     if questions:
         lines.append("")
+        if len(questions) > QUESTIONS:
+            # Where it began as well: in a long conversation the last few
+            # asks alone can miss what it was about.
+            lines.append(f"How it started: {_cut(questions[0], QUESTION_CHARS)}")
+            lines.append("")
         lines.append("What they asked, most recent last:")
         lines += [f"- {_cut(q, QUESTION_CHARS)}" for q in questions[-QUESTIONS:]]
     if answers:
@@ -112,8 +118,11 @@ def summarize(
 
 
 def link(conversation: Conversation) -> str:
-    """The conversation in the app, where it is read while signed in."""
-    return templates.app_link(f"/assistants/{conversation.assistant_id}/chat?c={conversation.id}")
+    """The conversation in the app, where it is read while signed in. The
+    chat page opens the one named by `conversation` (`?c=` opened none)."""
+    return templates.app_link(
+        f"/assistants/{conversation.assistant_id}/chat?conversation={conversation.id}"
+    )
 
 
 def _is_preview(conversation: Conversation) -> bool:
@@ -197,7 +206,21 @@ async def _open_ticket(
     text = "".join(str(c.get("text", "")) for c in result.get("content", []))
     # The answer's first line is its status; what follows is the body.
     head, _, body = text.partition("\n\n")
-    return not result.get("is_error"), _cut(strip_secrets(body or head), TICKET_REF_MAX) or None
+    said = _in_words(body or head)
+    return not result.get("is_error"), _cut(strip_secrets(said), TICKET_REF_MAX) or None
+
+
+def _in_words(body: str) -> str:
+    """A system's answer as the person reads it: a JSON object's own words
+    (an action often keeps one field, like its "message"), not its braces."""
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return body
+    if not isinstance(data, dict):
+        return body
+    words = [str(v).strip() for v in data.values() if isinstance(v, str | int | float)]
+    return " ".join(w for w in words if w) or body
 
 
 async def request(

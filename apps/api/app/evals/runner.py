@@ -23,7 +23,9 @@ is scored exactly as before, and its result has no `turns`.
 Then three kinds of score, each optional:
 
 - the free checks the case asked for (`evals/checks.py`);
-- retrieval metrics, when the case has labels (`evals/labels.py`);
+- retrieval metrics, when the case has labels (`evals/labels.py`): for one
+  search of the question, and for every search the case's turns ran (KG-0),
+  both over what the version under test may search;
 - the judge's rubric, when the suite wants it and the real model is on
   (`evals/judge.py`).
 
@@ -54,16 +56,17 @@ from app.db.session import get_sessionmaker
 from app.evals import judge as judge_mod
 from app.evals.aggregate import summarize, verdict
 from app.evals.checks import run_checks
-from app.evals.labels import score_retrieval
+from app.evals.labels import score_retrieval, score_turn_retrieval, searches_of
 from app.logging import get_logger
 from app.models.assistant import Assistant, AssistantVersion
 from app.models.conversation import Conversation, Message, ToolCall
 from app.models.evals import EvalCase, EvalCaseResult, EvalRun, EvalRunStatus, EvalSuite
+from app.models.rag import Chunk
 from app.models.usage import UsageEvent, UsageKind
 from app.rag import usage as rag_usage
 from app.schemas.assistant_config import AssistantConfig
-from app.schemas.evals import EvalExpected, EvalLabels, EvalSuiteConfig
-from app.services import budgets, chat
+from app.schemas.evals import QUESTION_KIND_KEY, EvalExpected, EvalLabels, EvalSuiteConfig
+from app.services import budgets, chat, manifest
 
 log = get_logger(__name__)
 
@@ -86,6 +89,8 @@ class _Turn:
     #: `{"name", "input", "permission", "status"}`, from its ToolCall rows.
     calls: list[dict[str, Any]] = field(default_factory=list)
     passages: list[judge_mod.Passage] = field(default_factory=list)
+    #: (chunk id, source id) of each passage the answers cited (KG-0).
+    cited: list[tuple[str, str | None]] = field(default_factory=list)
     error: str | None = None
     error_code: str | None = None
     message_id: str | None = None
@@ -97,13 +102,34 @@ class _Turn:
     turns: list[dict[str, Any]] = field(default_factory=list)
 
 
-async def _config(session: AsyncSession, run: EvalRun, assistant: Assistant) -> AssistantConfig:
-    """The config under test: for the judge's model and retrieval settings."""
+@dataclass
+class UnderTest:
+    """The config under test (for the judge's model and retrieval settings),
+    and what its searches may cover, as its own kb_search sees it."""
+
+    config: AssistantConfig
+    #: Its sources, when it searches only some.
+    source_ids: list[uuid.UUID] | None = None
+    #: On a published version, the knowledge it was approved with (7b.1):
+    #: scored against what is current, its evidence would measure another
+    #: version's documents. None on the draft, which searches what is current.
+    documents: frozenset[uuid.UUID] | None = None
+
+
+def _sources(config: AssistantConfig) -> list[uuid.UUID] | None:
+    return [uuid.UUID(s) for s in config.rag.source_ids] or None
+
+
+async def _config(session: AsyncSession, run: EvalRun, assistant: Assistant) -> UnderTest:
     if run.assistant_version_id is not None:
         version = await session.get(AssistantVersion, run.assistant_version_id)
         if version is not None:
-            return AssistantConfig.model_validate(version.config)
-    return AssistantConfig.model_validate(assistant.draft_config)
+            config, frozen = await manifest.frozen_for(
+                session, version, AssistantConfig.model_validate(version.config)
+            )
+            return UnderTest(config, _sources(config), frozen.documents)
+    config = AssistantConfig.model_validate(assistant.draft_config)
+    return UnderTest(config, _sources(config))
 
 
 def _spend_row(run: EvalRun, spend: Spend, conv_id: uuid.UUID) -> UsageEvent:
@@ -182,16 +208,46 @@ async def _ask(
         message = await session.get(Message, uuid.UUID(turn.message_id))
         if message is not None:
             turn.answer = message.content
-            turn.passages = [
-                judge_mod.Passage(
-                    marker=int(b.get("marker", 0)),
-                    title=str(b.get("title", "")),
-                    text=str(b.get("snippet", "")),
-                )
-                for b in message.blocks or []
-                if b.get("type") == "citation"
+            cited = citations(message)
+            turn.cited = [
+                (str(b.get("chunk_id", "")), b.get("data_source_id") or None) for b in cited
             ]
+            turn.passages = await cited_passages(session, cited)
     return turn
+
+
+def citations(message: Message) -> list[dict[str, Any]]:
+    """The answer's citation blocks, in order."""
+    return [b for b in message.blocks or [] if b.get("type") == "citation"]
+
+
+async def cited_passages(
+    session: AsyncSession, cited: list[dict[str, Any]]
+) -> list[judge_mod.Passage]:
+    """What the judge reads for each citation: the passage as the assistant saw it."""
+    full = await _passage_texts(session, cited)
+    return [
+        judge_mod.Passage(
+            marker=int(b.get("marker", 0)),
+            title=str(b.get("title", "")),
+            text=full.get(str(b.get("chunk_id", "")), str(b.get("snippet", ""))),
+        )
+        for b in cited
+    ]
+
+
+async def _passage_texts(session: AsyncSession, cited: list[dict[str, Any]]) -> dict[str, str]:
+    """The whole text of each cited passage, by chunk id. The judge reads these, not the
+    citation's snippet: a snippet is cut short for the chip, so an answer that used the rest
+    of the passage looked ungrounded. A passage deleted since keeps its snippet."""
+    ids: list[uuid.UUID] = []
+    for b in cited:
+        with contextlib.suppress(ValueError, TypeError):
+            ids.append(uuid.UUID(str(b.get("chunk_id"))))
+    if not ids:
+        return {}
+    rows = await session.execute(select(Chunk.id, Chunk.content).where(Chunk.id.in_(ids)))
+    return {str(chunk_id): content for chunk_id, content in rows}
 
 
 def _turn_row(text: str, turn: _Turn, cost_usd: float) -> dict[str, Any]:
@@ -227,6 +283,7 @@ async def _take_turn(
         # The last turn asked is the one graded.
         whole.answer, whole.passages = turn.answer, turn.passages
         whole.tools += turn.tools
+        whole.cited += turn.cited
         whole.duration_ms += turn.duration_ms
         if turn.run_id is not None:
             whole.message_id, whole.run_id, whole.trace_id = (
@@ -279,29 +336,45 @@ async def _retrieval(
     run: EvalRun,
     case: EvalCase,
     labels: EvalLabels,
-    config: AssistantConfig,
+    tested: UnderTest,
     conv_id: uuid.UUID,
-    question: str | None = None,
-) -> tuple[dict[str, Any] | None, float]:
-    """Retrieval scores for a labelled case, and what the lookup cost.
-    `question`: the last message asked, for a case with follow-ups (9.8)."""
+    turn: _Turn,
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None, float]:
+    """Retrieval scores for a labelled case: for one search of the last
+    question asked (9.8), and for every search the case's turns ran and
+    every passage they cited (KG-0). And what the lookups cost."""
     if not labels.any:
-        return None, 0.0
-    if not config.rag.enabled:
-        return {"error": "This version has no knowledge base, so retrieval wasn't scored."}, 0.0
+        return None, None, 0.0
+    if not tested.config.rag.enabled:
+        why = {"error": "This version has no knowledge base, so retrieval wasn't scored."}
+        return why, why, 0.0
+    rag = tested.config.rag.retrieval
     try:
         with rag_usage.meter() as used:
             scores = await score_retrieval(
                 session,
                 assistant_id=run.assistant_id,
-                question=question or case.input,
+                question=_last_question(case, turn),
                 labels=labels,
-                config=config.rag.retrieval,
+                config=rag,
+                source_ids=tested.source_ids,
+                documents=tested.documents,
+            )
+            whole = await score_turn_retrieval(
+                session,
+                assistant_id=run.assistant_id,
+                labels=labels,
+                config=rag,
+                searches=searches_of(turn.calls),
+                cited=turn.cited,
+                source_ids=tested.source_ids,
+                documents=tested.documents,
             )
     except Exception as exc:
         log.exception("eval_retrieval_failed", eval_run_id=str(run.id), case_id=str(case.id))
         await _recover(session, run, case)
-        return {"error": f"Retrieval couldn't be scored ({type(exc).__name__})."}, 0.0
+        why = {"error": f"Retrieval couldn't be scored ({type(exc).__name__})."}
+        return why, why, 0.0
     for line in used.rows():
         session.add(
             UsageEvent(
@@ -315,7 +388,7 @@ async def _retrieval(
                 cost_usd=line.cost_usd,
             )
         )
-    return scores, used.cost_usd
+    return scores, whole, used.cost_usd
 
 
 async def _judge(
@@ -359,14 +432,21 @@ async def _judge(
     return result.as_dict(suite.pass_score), spend.cost_usd
 
 
+def _kind(case: EvalCase) -> str | None:
+    """What kind of question the case asks (KG-0), if its author said."""
+    kind = (case.meta or {}).get(QUESTION_KIND_KEY)
+    return kind if isinstance(kind, str) and kind else None
+
+
 async def run_case(
     session: AsyncSession,
     run: EvalRun,
     case: EvalCase,
-    config: AssistantConfig,
+    tested: UnderTest,
     suite: EvalSuiteConfig,
 ) -> tuple[EvalCaseResult, str | None]:
     """One case, scored. The second value is the turn's error code, if any."""
+    config = tested.config
     expected = EvalExpected.model_validate(case.expected or {})
     labels = EvalLabels.model_validate(case.labels or {})
     turn, conv_id = await _take_turn(session, run, case)
@@ -378,17 +458,22 @@ async def run_case(
         citations=len(turn.passages),
         calls=turn.calls,
     )
-    retrieval, retrieval_cost = await _retrieval(
-        session, run, case, labels, config, conv_id, _last_question(case, turn)
+    retrieval, retrieval_turn, retrieval_cost = await _retrieval(
+        session, run, case, labels, tested, conv_id, turn
     )
     judged, judge_cost = await _judge(session, run, case, expected, turn, config, suite, conv_id)
     scores: dict[str, Any] = {
         "checks": [c.as_dict() for c in checks],
         "judge": judged,
         "retrieval": retrieval,
+        "retrieval_turn": retrieval_turn,
         "tools": turn.tools,
         "citations": len(turn.passages),
     }
+    if (kind := _kind(case)) is not None:
+        # Kept with the result, so the run's numbers by kind can always be
+        # rebuilt from its rows, whatever the case says now.
+        scores["kind"] = kind
     if turn.turns:
         # Only a case with follow-ups has them (Phase 9.8).
         scores["turns"] = turn.turns
@@ -448,17 +533,23 @@ async def _run_cases(session: AsyncSession, run: EvalRun) -> str | None:
     if suite is None or assistant is None:
         return "The suite or its assistant was deleted."
     suite_config = EvalSuiteConfig.model_validate(suite.config or {})
-    config = await _config(session, run, assistant)
-    cases = (
+    tested = await _config(session, run, assistant)
+    case_ids = (
         await session.scalars(
-            select(EvalCase).where(EvalCase.suite_id == suite.id).order_by(EvalCase.position)
+            select(EvalCase.id).where(EvalCase.suite_id == suite.id).order_by(EvalCase.position)
         )
     ).all()
     run_id = run.id
-    for case in cases:
+    for case_id in case_ids:
         if await _cancelled(session, run_id):
             return None
-        result, code = await run_case(session, run, case, config, suite_config)
+        # Loaded afresh each time: a failed step in an earlier case rolls the session back,
+        # which expires every row it holds, and an expired case read here can't load itself
+        # (MissingGreenlet). A case deleted mid-run is skipped.
+        case = await session.get(EvalCase, case_id, populate_existing=True)
+        if case is None:
+            continue
+        result, code = await run_case(session, run, case, tested, suite_config)
         session.add(result)
         run.done_cases += 1
         run.cost_usd = float(run.cost_usd) + float(result.cost_usd)
@@ -492,4 +583,4 @@ async def run(run_id: uuid.UUID) -> None:
                 await _finish(session, run_id, error)
 
 
-__all__ = ["run", "run_case"]
+__all__ = ["UnderTest", "citations", "cited_passages", "run", "run_case"]

@@ -27,16 +27,17 @@ class ConversationRename(BaseModel):
 
 class MessageIn(BaseModel):
     text: str = Field(default="", max_length=32_000)
-    #: Screenshots uploaded into this conversation (Phase 9.6), sent with
-    #: the message. Each can be sent once.
-    attachment_ids: list[uuid.UUID] = Field(default_factory=list, max_length=4)
+    #: Screenshots and files uploaded into this conversation (Phase 9.6),
+    #: sent with the message: up to four screenshots and three files
+    #: (`services.attachments`). Each can be sent once.
+    attachment_ids: list[uuid.UUID] = Field(default_factory=list, max_length=7)
 
     @model_validator(mode="after")
     def _something_to_send(self) -> MessageIn:
-        # A screenshot alone is a message too ("this came up"); nothing at
-        # all is not.
+        # A screenshot or a file alone is a message too ("this came up");
+        # nothing at all is not.
         if not self.text.strip() and not self.attachment_ids:
-            raise ValueError("Write a message or attach a screenshot")
+            raise ValueError("Write a message or attach a screenshot or a file")
         return self
 
 
@@ -58,6 +59,8 @@ class ConversationSummary(ORMModel):
     #: An answer is being written in it right now (QOS-01): it carries on
     #: whether or not anyone is watching, and can be watched again.
     running: bool = False
+    #: The schedule that started it (`services.schedules`), if one did.
+    schedule_id: uuid.UUID | None = None
     #: Someone else's, listed for an admin (Phase 7b.2): its title is the
     #: start of its first message, so it is left out until they open it,
     #: which is recorded with their reason.

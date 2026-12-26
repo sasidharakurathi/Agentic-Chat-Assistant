@@ -15,6 +15,7 @@ decided by the tool (plan D8, Phase 9.3).
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from typing import Any
 
 from app.models.enums import MemberRole
@@ -36,8 +37,10 @@ LABELS: dict[str, str] = {
     "WebSearch": "Searched the web",
     "WebFetch": "Read a web page",
     "memory": "Checked its notes",
-    "calculator": "Calculated",
+    "calculator": "Did a calculation",
     "datetime": "Checked the date",
+    "read_playbook": "Followed a playbook",
+    "hand_off": "Asked a person for help",
 }
 
 #: Stream events an employee doesn't get at all: the model's working,
@@ -85,6 +88,9 @@ def tool_label(name: str) -> str:
         # A declared action (Phase 9.1): its name, in words.
         words = short.removeprefix("act_").replace("_", " ")
         return words[:1].upper() + words[1:]
+    if name.startswith("mcp__caps__"):
+        # The platform's own tool with no label yet: "caps" means nothing to anyone.
+        return "Used a tool"
     if name.startswith("mcp__"):
         # mcp__<server>__<tool>: the server is what a person would recognise.
         parts = name.split("__")
@@ -121,6 +127,9 @@ def _block(block: dict[str, Any]) -> dict[str, Any] | None:
             "status": block.get("status"),
             "permission": block.get("permission"),
             "parent_id": block.get("parent_id"),
+            # Left out, not empty: the step card says its details are the
+            # builders', rather than that it took no input.
+            "withheld": True,
         }
     if kind == "thinking":
         return None
@@ -147,7 +156,7 @@ def message(m: MessageOut) -> MessageOut:
 
 
 def summary(s: ConversationSummary) -> ConversationSummary:
-    return s.model_copy(update={"cost_usd": 0, "token_usage": {}})
+    return s.model_copy(update={"cost_usd": Decimal(0), "token_usage": {}})
 
 
 def approval(a: ApprovalOut) -> ApprovalOut:
@@ -185,6 +194,7 @@ def event(data: dict[str, Any]) -> dict[str, Any] | None:
             "name": tool_label(str(data.get("name", ""))),
             "input": {},
             "parent_id": data.get("parent_id"),
+            "withheld": True,
         }
     if kind == "tool_result":
         return {**data, "output": "", "truncated": False}

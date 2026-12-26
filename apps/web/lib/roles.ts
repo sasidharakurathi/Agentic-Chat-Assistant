@@ -19,6 +19,10 @@ export function employeeMayOpen(pathname: string, search = ""): boolean {
   if (pathname.startsWith("/shared/")) return true;
   // An assistant's approver may be an employee (Phase 9.1).
   if (pathname === "/approvals" || pathname.startsWith("/approvals/")) return true;
+  // Questions put to them, as a source's owner (knowledge requests).
+  if (pathname === "/questions") return true;
+  // Their own scheduled questions (services/schedules.py).
+  if (pathname === "/scheduled") return true;
   if (/^\/assistants\/[^/]+\/chat\/?$/.test(pathname)) {
     return !new URLSearchParams(search).has("preview");
   }

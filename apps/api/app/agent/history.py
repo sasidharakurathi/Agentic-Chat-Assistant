@@ -127,10 +127,17 @@ def replay_block(
             tools = sorted({str(c.get("name", "")) for c in _tool_calls(m.blocks)} - {""})
             if tools:
                 body += f"\n[tools used: {', '.join(tools)}]"
-            # Screenshots (Phase 9.6) aren't sent again in a replay.
+            # Screenshots (Phase 9.6) and files aren't sent again in a replay.
             shots = sum(1 for b in m.blocks if isinstance(b, dict) and b.get("type") == "image")
             if shots:
                 body += f"\n[{shots} screenshot(s) attached, not shown again]"
+            names = [
+                str(b.get("name") or "file")
+                for b in m.blocks
+                if isinstance(b, dict) and b.get("type") == "file"
+            ]
+            if names:
+                body += f"\n[file(s) attached, not shown again: {', '.join(names)}]"
             lines.append(f'<message role="{m.role}">\n{body}\n</message>')
         parts.append("The most recent messages, verbatim, oldest first:\n" + "\n".join(lines))
     return "\n\n".join(parts)

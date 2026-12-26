@@ -206,6 +206,30 @@ passwords.
    only with an invite to its address or a connection made signed in;
    auto-join stays off.
 
+### Google Drive knowledge
+
+Builders can add a Drive file, or a folder of them, as a source that stays
+in step with Drive. The server reads Drive as a service account of its
+own, read-only, and sees only what is shared with it.
+
+1. **In the company's Google Cloud project:** APIs & Services › Library,
+   enable the **Google Drive API**. Then IAM & Admin › Service accounts ›
+   Create service account (no roles needed), and on it Keys › Add key ›
+   JSON. Keep the file safe: it is the account's password.
+2. **In `.env.production`:** `GOOGLE_DRIVE_CREDENTIALS_JSON=` the key on
+   one line (`jq -c . key.json`). Restart: `COMPOSE up -d`. Outside the
+   production compose, `GOOGLE_DRIVE_CREDENTIALS_FILE` can name the file
+   instead.
+3. **Tell builders the account's address** (the key's `client_email`; the
+   Sources tab shows it too). They share a file or folder with it, as a
+   Viewer, and paste its link under **Google Drive**. If your Workspace
+   stops sharing outside the domain, allow this one address.
+
+The worker checks every Drive source once an hour: a new version is
+reindexed, a file deleted or no longer shared is marked, and a file put
+in an added folder is added. What changes reaches Chat with the next
+approved version, like any change to the knowledge.
+
 ### Limits for each person, and alerts (Phase 8.9)
 
 **Usage › Limits for each person**: a daily or monthly limit for each

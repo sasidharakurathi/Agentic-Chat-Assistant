@@ -16,6 +16,24 @@ MAX_INPUT_CHARS = 8_000
 #: Follow-up messages a case may send after its question (Phase 9.8).
 MAX_FOLLOW_UPS = 5
 
+#: What kind of question a case asks (KG-0, docs/research/knowledge-graphs.md
+#: §3.11), kept in its metadata as `QUESTION_KIND_KEY`. Retrieval that helps
+#: one kind can hurt another (a graph wins some multi-hop questions and loses
+#: single-fact and no-answer ones), so a run reports each kind on its own too.
+#: Not "kind": authors already tag cases with that, freely ("follow-up").
+QUESTION_KIND_KEY = "question_kind"
+QUESTION_KINDS: dict[str, str] = {
+    "single_fact": "single-fact questions",
+    "multi_hop": "multi-hop questions",
+    "comparison": "comparison or time questions",
+    "entity": "questions about one thing",
+    "themes": "themes questions",
+    "unanswerable": "questions with no answer",
+}
+#: Below this many cases, a kind's numbers move a lot on one case: a run says
+#: so, and the gate doesn't compare that kind.
+MIN_CASES_PER_KIND = 25
+
 
 def _clean(items: list[str]) -> list[str]:
     """Trimmed, non-empty, no repeats, order kept."""
@@ -95,6 +113,14 @@ class EvalCaseIn(ApiModel):
         if not v.strip():
             raise ValueError("A case needs a question")
         return v.strip()
+
+    @field_validator("metadata")
+    @classmethod
+    def _known_kind(cls, v: dict[str, Any]) -> dict[str, Any]:
+        kind = v.get(QUESTION_KIND_KEY)
+        if kind is not None and kind not in QUESTION_KINDS:
+            raise ValueError(f"A question's kind must be one of: {', '.join(QUESTION_KINDS)}")
+        return v
 
     @field_validator("follow_ups")
     @classmethod
@@ -223,6 +249,9 @@ class EvalRunsOut(ApiModel):
 __all__ = [
     "MAX_CASES",
     "MAX_FOLLOW_UPS",
+    "MIN_CASES_PER_KIND",
+    "QUESTION_KINDS",
+    "QUESTION_KIND_KEY",
     "EvalCaseIn",
     "EvalCaseOut",
     "EvalCaseResultOut",

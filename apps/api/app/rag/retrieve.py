@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.models.rag import Chunk, DataSource, Document
 from app.observability.metrics import QUERY_CACHE, RETRIEVAL_DURATION
-from app.rag.embedders import Embedder, get_embedder
+from app.rag.embedders import Embedder, get_embedder, model_name
 from app.rag.rerankers import get_reranker
 from app.rag.vectorstore import PgVectorStore, ScoredChunk
 from app.schemas.assistant_config import RagRetrieval
@@ -241,7 +241,8 @@ async def _retrieve(
     documents: list[uuid.UUID],
 ) -> list[RetrievedChunk]:
     store = PgVectorStore()
-    query_vector = await query_embedding(get_embedder(), query)
+    embedder = get_embedder()
+    query_vector = await query_embedding(embedder, query)
 
     dense = await store.query(
         session,
@@ -250,6 +251,9 @@ async def _retrieve(
         top_k=config.top_k_dense,
         source_ids=source_ids,
         document_ids=documents,
+        # A source embedded by another model (the server switched) is found
+        # by its words until it is reindexed, not by meaningless vectors.
+        embedding_model=model_name(embedder),
     )
     sparse: list[ScoredChunk] = []
     if config.hybrid:

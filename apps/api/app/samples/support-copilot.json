@@ -1,0 +1,344 @@
+{
+  "id": "support-copilot",
+  "order": 7,
+  "name": "Support agent copilot",
+  "description": "Helps your own support agents answer customers: paste a customer's message and get the policy that applies, with citations, and a draft reply to edit. Goodwill credits over the agent's limit go to a team lead.",
+  "needs": [
+    "The background worker, to index its three documents (a few seconds)."
+  ],
+  "try_asking": [
+    "Customer says their refund hasn't arrived after 10 days. What do I tell them?",
+    "Can I give a ₹700 credit for a late delivery?",
+    "Draft a reply to: 'Your courier lost my parcel and nobody is answering!'"
+  ],
+  "graph": {
+    "schema_version": 1,
+    "nodes": [
+      {
+        "id": "input",
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "type": "input",
+        "data": {}
+      },
+      {
+        "id": "guardrail",
+        "position": {
+          "x": 260.0,
+          "y": 0.0
+        },
+        "type": "guardrail",
+        "data": {
+          "rules": [
+            "You help Acme's support agents, not customers: never write as if speaking to the customer unless you are drafting a reply for the agent to edit.",
+            "Base every policy point on the support handbook and cite it.",
+            "Never promise a refund date or a credit the handbook doesn't allow; say when a team lead must approve."
+          ],
+          "pii_redaction": true,
+          "injection_scan": true,
+          "refusal_fallback": true,
+          "untrusted_content_notice": true
+        }
+      },
+      {
+        "id": "memory",
+        "position": {
+          "x": 640.0,
+          "y": 96.0
+        },
+        "type": "memory",
+        "data": {
+          "persist_history": true,
+          "summarize_after_tokens": 120000,
+          "memory_tool": false,
+          "auto_title": true
+        }
+      },
+      {
+        "id": "agent",
+        "position": {
+          "x": 1040.0,
+          "y": 0.0
+        },
+        "type": "agent",
+        "data": {
+          "system_prompt": "You are the copilot for Acme's customer support agents. An agent pastes a customer's message or asks about a case. Find the policy that applies in the support handbook and cite it, then draft a reply the agent can edit and send. Keep drafts warm, short and specific, in the style of 'Replying to customers'. Point out anything the agent must check first, such as the order date, and say when a credit needs a team lead's approval.",
+          "models": {
+            "router": {
+              "model": "haiku",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "main": {
+              "model": "sonnet",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "subagent": {
+              "model": "haiku",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "judge": {
+              "model": "opus",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            }
+          },
+          "approval_policy": {
+            "db_write": "require",
+            "db_ddl": "require",
+            "http_non_get": "require",
+            "mcp_default": "require",
+            "file_write": "deny",
+            "shell": "deny"
+          },
+          "playbooks": [
+            {
+              "name": "Draft a reply to a customer",
+              "when": "An agent pastes a customer's message and wants a reply to send.",
+              "steps": "1. In one line, say what the customer needs and which policy applies, with its citation.\n2. Note anything the agent must check first, such as the order date or the courier status.\n3. Draft the reply: acknowledge the problem in their words, say what happens next and when, and end with one clear next step.\n4. Keep it under 120 words, and mark any part the agent must fill in like [order number]."
+            },
+            {
+              "name": "Late refund",
+              "when": "A customer says a refund is late or hasn't arrived.",
+              "steps": "1. Check how long it has been since the return reached the warehouse.\n2. Within 7 days: explain the timeline from the handbook and reassure them.\n3. After 7 days: ask the agent to raise it with Finance on the refunds queue, and give the customer a date to expect an update.\n4. Offer a goodwill credit only within the agent's limit."
+            }
+          ]
+        }
+      },
+      {
+        "id": "output",
+        "position": {
+          "x": 1320.0,
+          "y": 0.0
+        },
+        "type": "output",
+        "data": {
+          "citations": true
+        }
+      },
+      {
+        "id": "kb",
+        "position": {
+          "x": 640.0,
+          "y": -96.0
+        },
+        "type": "knowledge_base",
+        "data": {
+          "embedder": "voyage-3-large",
+          "reranker": "voyage-rerank-2.5",
+          "chunking": {
+            "strategy": "recursive",
+            "max_tokens": 800,
+            "overlap": 0.15
+          },
+          "contextual_retrieval": true,
+          "retrieval": {
+            "hybrid": true,
+            "top_k_dense": 40,
+            "top_k_sparse": 40,
+            "rrf_k": 60,
+            "rerank_top_n": 8,
+            "min_score": 0.2,
+            "max_queries": 3
+          },
+          "citations": true
+        }
+      },
+      {
+        "id": "tool:datetime",
+        "position": {
+          "x": 640.0,
+          "y": -192.0
+        },
+        "type": "tool",
+        "data": {
+          "key": "datetime",
+          "config": {},
+          "approval": "auto"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": null,
+        "source": "input",
+        "target": "guardrail"
+      },
+      {
+        "id": null,
+        "source": "memory",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "agent",
+        "target": "output"
+      },
+      {
+        "id": null,
+        "source": "guardrail",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "kb",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "tool:datetime",
+        "target": "agent"
+      }
+    ]
+  },
+  "documents": [
+    {
+      "name": "Support handbook: refunds and delays",
+      "text": "Support handbook: refunds and delays (version 5)\n\nRefund timelines. A refund is processed within 7 days of the returned item reaching our warehouse. The bank may take a further 3 to 5 working days to show it.\n\nLate refunds. If a refund hasn't been processed 7 days after the return reached the warehouse, raise it with Finance on the refunds queue, marked urgent, and tell the customer when to expect an update (within 2 working days).\n\nDelivery delays. Standard delivery takes 3 to 5 working days. If an order is more than 3 days late, check the courier status and offer to reship or refund.\n\nLost parcels. If the courier confirms a parcel is lost, reship it at no charge, or refund it in full, whichever the customer prefers."
+    },
+    {
+      "name": "Goodwill credits and approvals",
+      "text": "Goodwill credits and approvals\n\nWhen to offer. For late deliveries, late refunds and service mistakes that were our fault.\n\nAgent limit. Agents can give a goodwill credit of up to ₹500 per order without approval.\n\nAbove the limit. Credits above ₹500, up to ₹2,000, need a team lead's approval in the support inbox. Credits above ₹2,000 need the support manager.\n\nRecording it. Note every credit, and the reason, on the case."
+    },
+    {
+      "name": "Replying to customers",
+      "text": "Replying to customers\n\nOpen with their problem, in their words. Apologise once, specifically, when we got something wrong: 'I'm sorry your parcel is late', not 'We apologise for any inconvenience'.\n\nSay what happens next and when, with a date if you can.\n\nKeep it short: under 120 words for most replies. Sign with your first name and 'Acme Support'.\n\nNever blame the courier or another team to the customer."
+    }
+  ],
+  "eval_suite": {
+    "name": "Support copilot answers",
+    "config": {},
+    "cases": [
+      {
+        "input": "Search the support handbook: how long does a refund take to process after the return reaches the warehouse?",
+        "expected": {
+          "reference": "Within 7 days, then 3 to 5 working days for the bank.",
+          "contains": [
+            "7 days"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Support handbook: refunds and delays"
+          ]
+        },
+        "metadata": {
+          "persona": "new support agent",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the support handbook: what's my goodwill credit limit as an agent?",
+        "expected": {
+          "reference": "Up to ₹500 per order without approval.",
+          "contains": [
+            "₹500"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Goodwill credits and approvals"
+          ]
+        },
+        "metadata": {
+          "persona": "support agent",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the support handbook: who approves a goodwill credit above ₹500?",
+        "expected": {
+          "reference": "A team lead, in the support inbox, up to ₹2,000.",
+          "contains": [
+            "team lead"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Goodwill credits and approvals"
+          ]
+        },
+        "metadata": {
+          "persona": "support agent",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the support handbook: the courier says the parcel is lost. What do we offer?",
+        "expected": {
+          "reference": "Reship at no charge or refund in full, as the customer prefers.",
+          "contains": [
+            "reship"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Support handbook: refunds and delays"
+          ]
+        },
+        "metadata": {
+          "persona": "support agent",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the guide on replying to customers: keep it short, under how many words for most replies?",
+        "expected": {
+          "reference": "Under 120 words for most replies.",
+          "contains": [
+            "120 words"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Replying to customers"
+          ]
+        },
+        "metadata": {
+          "persona": "new support agent",
+          "question_kind": "single_fact"
+        }
+      }
+    ]
+  }
+}

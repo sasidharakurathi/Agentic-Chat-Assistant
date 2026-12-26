@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.agent.events import ErrorEvent, UsageEvent
+from app.agent.events import AgentEvent, ErrorEvent, TokenEvent, ToolCallEvent, UsageEvent
 from app.agent.runtime import Turn
 from app.models.conversation import RunStatus
 from app.schemas.assistant_config import default_config
@@ -36,3 +36,49 @@ def test_error_event_still_marks_error() -> None:
     turn._absorb(ErrorEvent(code="agent_error", message="boom"))
     assert turn.outcome.status == RunStatus.error
     assert turn.outcome.error == "boom"
+
+
+def _feed(turn: Turn, events: list[AgentEvent]) -> None:
+    """What the stream loop does with each event: a break first, if one is due."""
+    for ev in events:
+        if sep := turn._paragraph_break(ev):
+            turn._absorb(sep)
+        turn._absorb(ev)
+
+
+def test_words_around_a_tool_call_are_two_paragraphs() -> None:
+    turn = _turn()
+    _feed(
+        turn,
+        [
+            TokenEvent(text="I'll look that up."),
+            ToolCallEvent(id="t1", name="mcp__caps__kb_search"),
+            TokenEvent(text="Found it."),
+        ],
+    )
+    assert turn.outcome.text == "I'll look that up.\n\nFound it."
+
+
+def test_no_break_is_added_where_there_is_one_or_no_tool_ran() -> None:
+    turn = _turn()
+    _feed(
+        turn,
+        [
+            TokenEvent(text="Looking."),
+            ToolCallEvent(id="t1", name="mcp__caps__kb_search"),
+            TokenEvent(text=" Found it."),
+            TokenEvent(text=" More."),
+        ],
+    )
+    assert turn.outcome.text == "Looking. Found it. More."
+    # A subagent's tool call is the subagent's business, not the answer's.
+    turn = _turn()
+    _feed(
+        turn,
+        [
+            TokenEvent(text="Asking."),
+            ToolCallEvent(id="t2", name="mcp__caps__sql_query", parent_id="a1"),
+            TokenEvent(text="Done."),
+        ],
+    )
+    assert turn.outcome.text == "Asking.Done."

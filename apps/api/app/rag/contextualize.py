@@ -26,7 +26,12 @@ from dataclasses import dataclass
 from anthropic import AsyncAnthropic
 
 from app.agent import claude_api
-from app.agent.models import CONTEXTUALIZE_MODEL, price_per_mtok, resolve_model
+from app.agent.models import (
+    CONTEXTUALIZE_MODEL,
+    price_per_mtok,
+    resolve_model,
+    without_thinking,
+)
 from app.config import settings
 from app.logging import get_logger
 
@@ -161,6 +166,7 @@ class HaikuContextualizer:
                             "content": _PROMPT.format(doc=doc, n=len(group), chunks=chunks),
                         }
                     ],
+                    **without_thinking(self.model),
                 )
             except Exception as exc:
                 # One batch failing (after the SDK's retries) must not cost the
@@ -178,6 +184,10 @@ class HaikuContextualizer:
         text = "".join(b.text for b in response.content if b.type == "text")
         return _parse(text, len(group)), tokens_in, tokens_out, False
 
+    def _cost(self, tokens_in: int, tokens_out: int) -> float:
+        rate_in, rate_out = price_per_mtok(self.model, tokens_in)
+        return rate_in * tokens_in / 1e6 + rate_out * tokens_out / 1e6
+
     async def contextualize(self, document_text: str, chunks: list[str]) -> ContextResult:
         if not chunks:
             return ContextResult(prefixes=[])
@@ -190,8 +200,9 @@ class HaikuContextualizer:
         tokens_in = sum(r[1] for r in results)
         tokens_out = sum(r[2] for r in results)
         failed = sum(len(g) for g, r in zip(groups, results, strict=True) if r[3])
-        rate_in, rate_out = price_per_mtok(self.model)
-        cost = round(rate_in * tokens_in / 1e6 + rate_out * tokens_out / 1e6, 6)
+        # Each batch is a request of its own, priced for its own prompt's
+        # length (Haiku 5.5 costs more over 100k tokens).
+        cost = round(sum(self._cost(r[1], r[2]) for r in results), 6)
         return ContextResult(
             prefixes=prefixes,
             tokens_in=tokens_in,

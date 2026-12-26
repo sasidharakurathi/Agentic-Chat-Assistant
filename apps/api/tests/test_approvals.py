@@ -12,6 +12,7 @@ import uuid
 
 import pytest
 from app.agent.approvals import (
+    HELD,
     ApprovalRequest,
     RequestOutcome,
     build_can_use_tool,
@@ -235,14 +236,42 @@ async def test_a_confirm_action_goes_to_the_asker_and_an_approver_one_does_not()
         return RequestOutcome("queued", "saved")
 
     approvals = ApprovalRequest(conversation_id=uuid.uuid4(), org_id=uuid.uuid4(), request=request)
+    tiers = {q("act_mine"): "confirm", q("act_theirs"): "approver"}
+    # A turn per request: one turn stops at its first (the next test).
+    for name in ("act_mine", "act_theirs"):
+        can_use = build_can_use_tool(POLICY, approvals, action_tiers=tiers)
+        await can_use(q(name), {}, None)  # type: ignore[arg-type]
+    assert seen == ["asker", "approver"]
+
+
+async def test_after_a_request_the_turn_runs_nothing_else() -> None:
+    """The turn waits for the request: what the model calls next isn't run
+    or asked for, and it is told to stop and say it will carry on."""
+    asked: list[str] = []
+
+    async def request(tool_name: str, *_a: object, **_k: object) -> RequestOutcome:
+        asked.append(tool_name)
+        return RequestOutcome("queued", "saved")
+
+    labels: dict[str, str] = {}
     can_use = build_can_use_tool(
         POLICY,
-        approvals,
-        action_tiers={q("act_mine"): "confirm", q("act_theirs"): "approver"},
+        ApprovalRequest(conversation_id=uuid.uuid4(), org_id=uuid.uuid4(), request=request),
+        permissions=labels,
     )
-    await can_use(q("act_mine"), {}, None)  # type: ignore[arg-type]
-    await can_use(q("act_theirs"), {}, None)  # type: ignore[arg-type]
-    assert seen == ["asker", "approver"]
+
+    class Ctx:
+        def __init__(self, n: int) -> None:
+            self.tool_use_id = f"call-{n}"
+
+    await can_use(q("sql_query"), {"sql": "DELETE FROM t"}, Ctx(1))  # type: ignore[arg-type]
+    read = await can_use(q("sql_query"), {"sql": "SELECT 1"}, Ctx(2))  # type: ignore[arg-type]
+    write = await can_use(q("sql_query"), {"sql": "DELETE FROM u"}, Ctx(3))  # type: ignore[arg-type]
+    assert asked == [q("sql_query")], "one request, nothing more asked"
+    for result in (read, write):
+        assert isinstance(result, PermissionResultDeny)
+        assert result.message == HELD and result.interrupt is False
+    assert labels == {"call-1": "queued", "call-2": "held", "call-3": "held"}
 
 
 # ── the node gate comes before the human (regression) ────────

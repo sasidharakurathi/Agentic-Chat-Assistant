@@ -2,7 +2,7 @@
   "id": "research-desk",
   "order": 3,
   "name": "Research desk",
-  "description": "Looks things up on the web, hands longer digging to a research helper, and spends more effort on hard questions than on easy ones. Shows the full line: a router, a subagent and three tools.",
+  "description": "Looks things up on the web, hands longer digging to a research helper, and spends more effort on hard questions than on easy ones.",
   "needs": [
     "Web search, which is switched off when the server runs offline (RAG_OFFLINE=1). The calculator and the clock work either way."
   ],

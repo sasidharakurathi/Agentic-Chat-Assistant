@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -101,6 +101,7 @@ class PgVectorStore:
         top_k: int,
         source_ids: list[uuid.UUID] | None = None,
         document_ids: list[uuid.UUID] | None = None,
+        embedding_model: str | None = None,
     ) -> list[ScoredChunk]:
         distance = Chunk.embedding.cosine_distance(embedding)
         stmt = (
@@ -109,6 +110,10 @@ class PgVectorStore:
             .order_by(distance)
             .limit(top_k)
         )
+        if embedding_model is not None:
+            # Chunks from before the model was recorded say nothing, and stay.
+            model = Chunk.chunk_metadata["embedding_model"].as_string()
+            stmt = stmt.where(or_(model == embedding_model, model.is_(None)))
         if document_ids is not None:
             stmt = stmt.where(Chunk.document_id.in_(document_ids))
         if source_ids:

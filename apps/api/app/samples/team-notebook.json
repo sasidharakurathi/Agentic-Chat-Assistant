@@ -2,7 +2,7 @@
   "id": "team-notebook",
   "order": 2,
   "name": "Team notebook",
-  "description": "Remembers what it is told from one conversation to the next: preferences, decisions, who owns what. Nothing to connect, so it works as it is.",
+  "description": "Remembers what it is told from one conversation to the next: preferences, decisions, who owns what.",
   "needs": [],
   "try_asking": [
     "Remember: our release day is Thursday and Priya signs off deployments.",

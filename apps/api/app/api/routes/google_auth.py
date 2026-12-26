@@ -57,12 +57,14 @@ def _back(intent: str, code: str) -> RedirectResponse:
 
 
 @router.get("/providers", response_model=ProvidersOut)
-async def providers() -> ProvidersOut:
-    """The ways to sign in here, for the sign-in page."""
+async def providers(session: SessionDep) -> ProvidersOut:
+    """The ways to sign in here, and whether anyone may sign up without an
+    invite, for the sign-in page and the landing page."""
     return ProvidersOut(
         password=True,
         google=google.enabled(),
         google_domain=settings.google_allowed_domain or None,
+        signup=await auth_service.signup_open(session),
     )
 
 

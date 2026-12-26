@@ -16,7 +16,10 @@ breaks that promise.
   the request: no record, no content.
 - **No noise.** Opening a conversation makes several calls (the thread, its
   messages, runs, the turn). One row per admin, conversation and reason in
-  a 30-minute window.
+  a 30-minute window. Those calls arrive together, so on Postgres the check and
+  the write run under a transaction lock for that admin and conversation: without
+  it each call saw no row yet and wrote its own, and the owner's Privacy & help
+  listed the same read twice.
 - **No content in the record.** The reason, and who the reader was then
   (their role and email, kept even if the account goes later), never the
   conversation's text or title.
@@ -27,7 +30,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from urllib.parse import unquote
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.errors import BadRequest
@@ -67,6 +70,12 @@ async def record(
 ) -> bool:
     """Record the read and commit it. Returns False when the same admin
     gave the same reason for this conversation within the window."""
+    if session.bind.dialect.name == "postgresql":
+        # Released at the commit below (or the rollback of a failed request).
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"),
+            {"key": _lock_key(reader.id.int ^ conversation.id.int)},
+        )
     since = datetime.now(UTC) - WINDOW
     recent = await session.scalars(
         select(AuditLog.meta).where(
@@ -98,6 +107,12 @@ async def record(
     )
     await session.commit()
     return True
+
+
+def _lock_key(n: int) -> int:
+    """A signed 64-bit advisory-lock key from a 128-bit number."""
+    k = (n ^ (n >> 64)) & 0xFFFF_FFFF_FFFF_FFFF
+    return k - (1 << 64) if k >= 1 << 63 else k
 
 
 __all__ = ["ACTION", "HEADER", "MAX_REASON", "WINDOW", "parse_reason", "record"]

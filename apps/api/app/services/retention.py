@@ -52,6 +52,7 @@ from app.models.memory import MemoryFile
 from app.models.organization import Organization
 from app.models.retention import Erasure, LegalHold
 from app.models.review import ReviewItem
+from app.models.schedule import Schedule, ScheduleAudience
 from app.models.usage import UsageEvent
 from app.models.user import User
 from app.services import attachments, audit, org_settings, turns
@@ -336,6 +337,19 @@ async def erase_person(
         .values(user_id=None)
         .execution_options(synchronize_session=False)
     )
+    # Their own schedules hold questions in their words. A group's stays: it
+    # is the assistant's, set up by its editors.
+    own_schedules = await session.execute(
+        delete(Schedule)
+        .where(
+            Schedule.org_id == org_id,
+            Schedule.created_by == user_id,
+            Schedule.audience == ScheduleAudience.me,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if n_schedules := int(own_schedules.rowcount or 0):  # type: ignore[attr-defined]
+        details["schedules"] = n_schedules
     n_memories = int(memories.rowcount or 0)  # type: ignore[attr-defined]
     n_comments = int(comments.rowcount or 0)  # type: ignore[attr-defined]
     session.add(

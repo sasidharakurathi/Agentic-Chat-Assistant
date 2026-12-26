@@ -1,0 +1,348 @@
+{
+  "id": "compliance-guidance",
+  "order": 6,
+  "name": "Compliance guidance",
+  "description": "Answers questions on gifts, conflicts of interest and personal data strictly from Acme's policies, quoting the clause and its version, and sends anything the policies don't cover to Compliance instead of guessing.",
+  "needs": [
+    "The background worker, to index its four documents (a few seconds)."
+  ],
+  "try_asking": [
+    "Can I accept a ₹8,000 Diwali gift from a vendor?",
+    "My brother runs one of our suppliers. What should I do?",
+    "How long can we keep a customer's phone number?"
+  ],
+  "graph": {
+    "schema_version": 1,
+    "nodes": [
+      {
+        "id": "input",
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "type": "input",
+        "data": {}
+      },
+      {
+        "id": "guardrail",
+        "position": {
+          "x": 260.0,
+          "y": 0.0
+        },
+        "type": "guardrail",
+        "data": {
+          "rules": [
+            "Answer only from the policies in the knowledge base. Quote the clause number, the policy's version and its effective date.",
+            "If no passage answers the question, say you don't know and give Compliance's contact. Never guess or answer from general knowledge.",
+            "Don't give legal advice about a person's own situation beyond what the policy says: point them to Compliance."
+          ],
+          "pii_redaction": true,
+          "injection_scan": true,
+          "refusal_fallback": true,
+          "untrusted_content_notice": true
+        }
+      },
+      {
+        "id": "memory",
+        "position": {
+          "x": 640.0,
+          "y": 96.0
+        },
+        "type": "memory",
+        "data": {
+          "persist_history": true,
+          "summarize_after_tokens": 120000,
+          "memory_tool": false,
+          "auto_title": true
+        }
+      },
+      {
+        "id": "agent",
+        "position": {
+          "x": 1040.0,
+          "y": 0.0
+        },
+        "type": "agent",
+        "data": {
+          "system_prompt": "You are Acme's compliance guidance assistant. Answer questions about gifts and hospitality, conflicts of interest and personal data strictly from the policies in the knowledge base. Quote the clause you rely on with its policy version and effective date, for example 'Gifts and hospitality policy v3, clause 4.2 (effective 1 April 2026)'. Give the rule, then what the person should do. If the policies don't cover the question, say so plainly and give Compliance's contact; don't fill gaps from general knowledge.",
+          "models": {
+            "router": {
+              "model": "haiku",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "main": {
+              "model": "sonnet",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "subagent": {
+              "model": "haiku",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "judge": {
+              "model": "opus",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            }
+          },
+          "approval_policy": {
+            "db_write": "require",
+            "db_ddl": "require",
+            "http_non_get": "require",
+            "mcp_default": "require",
+            "file_write": "deny",
+            "shell": "deny"
+          },
+          "playbooks": [
+            {
+              "name": "Gift or hospitality question",
+              "when": "Someone asks whether they may accept or give a gift, a meal, an event ticket or travel.",
+              "steps": "1. Find the value in rupees, and who it is from or for. Ask if they haven't said.\n2. Compare it with the limits in the gifts and hospitality policy, and quote the clause.\n3. Say whether it may be accepted, needs approval in the gifts register, or must be declined.\n4. Remind them that cash or vouchers are never allowed, whatever the value."
+            },
+            {
+              "name": "Report a concern",
+              "when": "Someone wants to report a possible breach, fraud or bribery, or asks how to speak up.",
+              "steps": "1. Thank them, and say they can report anonymously.\n2. Give the speak-up line and the email from 'Speaking up and contacting Compliance'.\n3. Say that retaliation against anyone who speaks up in good faith is not allowed.\n4. Don't investigate or judge: the Compliance team does."
+            }
+          ]
+        }
+      },
+      {
+        "id": "output",
+        "position": {
+          "x": 1320.0,
+          "y": 0.0
+        },
+        "type": "output",
+        "data": {
+          "citations": true
+        }
+      },
+      {
+        "id": "kb",
+        "position": {
+          "x": 640.0,
+          "y": -96.0
+        },
+        "type": "knowledge_base",
+        "data": {
+          "embedder": "voyage-3-large",
+          "reranker": "voyage-rerank-2.5",
+          "chunking": {
+            "strategy": "recursive",
+            "max_tokens": 800,
+            "overlap": 0.15
+          },
+          "contextual_retrieval": true,
+          "retrieval": {
+            "hybrid": true,
+            "top_k_dense": 40,
+            "top_k_sparse": 40,
+            "rrf_k": 60,
+            "rerank_top_n": 8,
+            "min_score": 0.2,
+            "max_queries": 3
+          },
+          "citations": true
+        }
+      },
+      {
+        "id": "tool:datetime",
+        "position": {
+          "x": 640.0,
+          "y": -192.0
+        },
+        "type": "tool",
+        "data": {
+          "key": "datetime",
+          "config": {},
+          "approval": "auto"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": null,
+        "source": "input",
+        "target": "guardrail"
+      },
+      {
+        "id": null,
+        "source": "memory",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "agent",
+        "target": "output"
+      },
+      {
+        "id": null,
+        "source": "guardrail",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "kb",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "tool:datetime",
+        "target": "agent"
+      }
+    ]
+  },
+  "documents": [
+    {
+      "name": "Gifts and hospitality policy",
+      "text": "Gifts and hospitality policy, version 3, effective 1 April 2026\n\nClause 4.1 Scope. Gifts, meals, event tickets and travel offered by or to customers, vendors and public officials.\n\nClause 4.2 Gifts you receive. You may accept gifts worth up to ₹5,000 in total per giver in a year. Gifts worth more than ₹5,000 must be declined, or recorded in the gifts register and approved by your manager and Compliance before you accept them. Festival gifts, including at Diwali, follow the same limits.\n\nClause 4.3 Never acceptable. Cash, gift cards, vouchers or anything offered while a tender or contract decision is open.\n\nClause 4.4 Public officials. Nothing may be given to a public official without Compliance's written approval."
+    },
+    {
+      "name": "Conflicts of interest policy",
+      "text": "Conflicts of interest policy, version 2, effective 1 October 2025\n\nClause 3.1 What a conflict is. Any interest that could affect, or look as if it affects, your decisions at work, such as a family member working for a supplier, a customer or a competitor.\n\nClause 3.2 Declaring it. Declare it in the conflicts register within 7 days of becoming aware of it, and tell your manager.\n\nClause 3.3 Stepping back. You must not take part in decisions about a supplier or customer you have declared a conflict with. Your manager assigns them to someone else."
+    },
+    {
+      "name": "Personal data handling (DPDP)",
+      "text": "Personal data handling (DPDP), version 1, effective 1 June 2026\n\nClause 6.1 Purpose. Collect only the personal data needed for a stated purpose, under the Digital Personal Data Protection Act, 2023.\n\nClause 6.2 Keeping it. Keep customers' personal data, such as phone numbers and addresses, for no longer than 3 years after the last transaction, then delete it.\n\nClause 6.3 Requests. Pass any request from a person to see, correct or erase their data to privacy@acme.example within 2 working days.\n\nClause 6.4 Breaches. Report a suspected data breach to privacy@acme.example within 6 hours of noticing it."
+    },
+    {
+      "name": "Speaking up and contacting Compliance",
+      "text": "Speaking up and contacting Compliance\n\nQuestions the policies don't answer. Write to compliance@acme.example. Compliance answers within 2 working days.\n\nSpeaking up. Report a concern about fraud, bribery or a breach of policy on the speak-up line, 1800-200-4455, or at speakup.acme.example. You can stay anonymous.\n\nNo retaliation. Acme does not tolerate retaliation against anyone who raises a concern in good faith."
+    }
+  ],
+  "eval_suite": {
+    "name": "Compliance answers",
+    "config": {},
+    "cases": [
+      {
+        "input": "Search the compliance policies: can I accept a Diwali gift from a vendor worth ₹8,000?",
+        "expected": {
+          "reference": "Not without approval: gifts above ₹5,000 must be declined or recorded and approved (clause 4.2, v3).",
+          "contains": [
+            "₹5,000"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Gifts and hospitality policy"
+          ]
+        },
+        "metadata": {
+          "persona": "analyst",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the compliance policies: are gift cards or vouchers from a supplier allowed?",
+        "expected": {
+          "reference": "Never: cash, gift cards and vouchers are not acceptable (clause 4.3).",
+          "contains": [
+            "vouchers"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Gifts and hospitality policy"
+          ]
+        },
+        "metadata": {
+          "persona": "buyer",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the compliance policies: my brother works for a supplier. How soon must I declare the conflict?",
+        "expected": {
+          "reference": "Within 7 days, in the conflicts register, and tell your manager (clause 3.2).",
+          "contains": [
+            "7 days"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Conflicts of interest policy"
+          ]
+        },
+        "metadata": {
+          "persona": "procurement lead",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the compliance policies: how long can we keep a customer's phone number?",
+        "expected": {
+          "reference": "No longer than 3 years after the last transaction (clause 6.2).",
+          "contains": [
+            "3 years"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Personal data handling (DPDP)"
+          ]
+        },
+        "metadata": {
+          "persona": "sales operations",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the compliance policies: who do I contact when the policies don't answer my question?",
+        "expected": {
+          "reference": "Write to compliance@acme.example; it answers within 2 working days.",
+          "contains": [
+            "compliance@acme.example"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Speaking up and contacting Compliance"
+          ]
+        },
+        "metadata": {
+          "persona": "employee",
+          "question_kind": "single_fact"
+        }
+      }
+    ]
+  }
+}

@@ -301,7 +301,7 @@ export function AgentPanel({
               config API: nothing in the UI could set a spend cap. */}
           <Field
             label="Thinking"
-            hint="Adaptive lets the model think first when a message needs it."
+            hint="Adaptive lets the model think first when a message needs it. Sonnet 5.5, Opus 5.5 and Fable 5.1 always think, so Off has no effect on them."
           >
             <Select
               value={s((main.thinking as Data | undefined)?.type, "adaptive")}
@@ -833,7 +833,7 @@ export function DatabasePanel({
           label="Let the agent write SQL for it"
           checked={data.nl2sql !== false}
           onChange={(v) => onChange({ nl2sql: v })}
-          hint="The agent writes and runs its own queries against this database."
+          hint="The agent writes and runs its own queries against this database. Off: it can use only the actions below."
         />
 
         {/* Two gates, not one: the connection's own permission says what the
@@ -961,7 +961,7 @@ export function KnowledgeBasePanel({
 
       <Group
         title="Chunking"
-        description="Applies the next time a source is indexed. Reindex a source in the Sources tab to apply it to what is already there."
+        description="Applies the next time a source is indexed. Reindex a source in the Sources tab to apply it to what is already there. The live version keeps answering from its approved copy until the next version is approved."
       >
         <Pair>
           <Field label="Tokens per chunk" hint="128 to 4,000.">
@@ -1046,7 +1046,7 @@ export function KnowledgeBasePanel({
             label="Add context to each chunk when indexing"
             checked={b(data.contextual_retrieval)}
             onChange={(v) => onChange({ contextual_retrieval: v })}
-            hint="A small model writes a line on where each chunk sits in its document, which helps search find it. Costs a little per chunk, and is skipped while the server runs offline."
+            hint="A small model writes a line on where each chunk sits in its document, which helps search find it. Costs a little per chunk, and is skipped while the server runs offline. Like chunking, it applies the next time a source is indexed."
           />
         </div>
       </Group>

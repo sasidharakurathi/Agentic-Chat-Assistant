@@ -7,8 +7,9 @@ import shutil
 import tempfile
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
-from tests.temp_dirs import new_run_dir, sweep
+from tests.temp_dirs import new_run_dir, release, sweep
 
 # Everything a test run writes to "temp" goes into one folder,
 # %TEMP%/assistant-studio-tests/run-XXXX, removed when the run ends; finished
@@ -23,7 +24,17 @@ for _var in ("TMP", "TEMP", "TMPDIR"):
 tempfile.tempdir = str(_TMP)
 if not os.environ.get("KEEP_TEST_FILES"):
     atexit.register(shutil.rmtree, _TMP, ignore_errors=True)
+# Registered after, so it runs first (atexit is last in, first out): the lock
+# has to be let go before the folder can be removed.
+atexit.register(release)
 os.environ.setdefault("APP_ENV", "test")
+# Under `pytest -n`, each worker is a process of its own, and every test drops
+# and recreates the tables: a database file named in DATABASE_URL (CI's
+# ./ci.db) gets one copy per worker instead of being shared.
+_worker = os.environ.get("PYTEST_XDIST_WORKER")
+_named = os.environ.get("DATABASE_URL", "")
+if _worker and _named.startswith("sqlite") and _named.endswith(".db"):
+    os.environ["DATABASE_URL"] = f"{_named[: -len('.db')]}-{_worker}.db"
 os.environ.setdefault("DATABASE_URL", f"sqlite+aiosqlite:///{_TMP / 'test.db'}")
 os.environ.setdefault("JWT_SECRET", "test-secret-value-that-is-long-enough-xxxxxxxx")
 os.environ.setdefault("LOG_FORMAT", "console")
@@ -37,6 +48,9 @@ os.environ.setdefault("MCP_RUNNER_URL", "")
 os.environ["MAIL_BACKEND"] = "memory"
 # Phase 8.7: the notice's own tests turn it on; the rest chat without it.
 os.environ["PRIVACY_NOTICE_REQUIRED"] = "0"
+# A request that ends starts a turn of its own; the follow-up tests turn
+# it on, the rest decide requests without one starting under them.
+os.environ["REQUEST_FOLLOW_UP"] = "0"
 
 
 import pytest  # noqa: E402
@@ -44,7 +58,24 @@ from app.db.base import Base  # noqa: E402
 from app.db.session import get_engine, get_sessionmaker  # noqa: E402
 from app.main import app  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
+from sqlalchemy import event  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
+
+
+def _sqlite_without_syncing(dbapi_connection: Any, _record: Any) -> None:
+    """A test database lives for one test, so nothing it writes needs to
+    survive a crash. Every test drops and recreates the tables, and with each
+    write synced to disk the suite waited on the disk, not the CPU: 16
+    parallel workers kept it 200% busy at 26% CPU."""
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA synchronous=OFF")
+    cursor.execute("PRAGMA journal_mode=MEMORY")
+    cursor.execute("PRAGMA temp_store=MEMORY")
+    cursor.close()
+
+
+if get_engine().url.get_backend_name() == "sqlite":
+    event.listen(get_engine().sync_engine, "connect", _sqlite_without_syncing)
 
 
 @pytest.fixture(autouse=True)

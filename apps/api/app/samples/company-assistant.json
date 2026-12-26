@@ -1,0 +1,349 @@
+{
+  "id": "company-assistant",
+  "order": 4,
+  "name": "Company Assistant",
+  "description": "A governed everyday helper for every employee: drafting, summarising, rewriting and translating, with the company's own rules for using AI safely.",
+  "needs": [
+    "The background worker, to index its three documents (a few seconds)."
+  ],
+  "try_asking": [
+    "Summarise these meeting notes into actions and owners.",
+    "Can I paste a customer's contract in here?",
+    "Rewrite this email to sound friendlier."
+  ],
+  "graph": {
+    "schema_version": 1,
+    "nodes": [
+      {
+        "id": "input",
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "type": "input",
+        "data": {}
+      },
+      {
+        "id": "guardrail",
+        "position": {
+          "x": 260.0,
+          "y": 0.0
+        },
+        "type": "guardrail",
+        "data": {
+          "rules": [
+            "Help with drafting, summarising, rewriting and translating text the person gives you.",
+            "Never ask for, repeat or keep a password, PAN, Aadhaar or card number; if one appears, tell the person to remove it.",
+            "For company rules, answer only from the knowledge base and cite it; otherwise say you don't know and who to ask."
+          ],
+          "pii_redaction": true,
+          "injection_scan": true,
+          "refusal_fallback": true,
+          "untrusted_content_notice": true
+        }
+      },
+      {
+        "id": "memory",
+        "position": {
+          "x": 640.0,
+          "y": 96.0
+        },
+        "type": "memory",
+        "data": {
+          "persist_history": true,
+          "summarize_after_tokens": 120000,
+          "memory_tool": false,
+          "auto_title": true
+        }
+      },
+      {
+        "id": "agent",
+        "position": {
+          "x": 1040.0,
+          "y": 0.0
+        },
+        "type": "agent",
+        "data": {
+          "system_prompt": "You are Acme's Company Assistant, an everyday helper for every employee. Draft, summarise, rewrite and translate the text people give you, in clear plain English, or in Hindi when asked. When someone asks about the company's rules for using AI, its writing style or its offices, answer from the knowledge base and cite it. Keep answers short and ready to use. If a request needs company systems you don't have, say so and point to the right team.",
+          "models": {
+            "router": {
+              "model": "haiku",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "main": {
+              "model": "sonnet",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "subagent": {
+              "model": "haiku",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            },
+            "judge": {
+              "model": "opus",
+              "effort": "high",
+              "thinking": {
+                "type": "adaptive"
+              },
+              "max_turns": null,
+              "max_budget_usd": null
+            }
+          },
+          "approval_policy": {
+            "db_write": "require",
+            "db_ddl": "require",
+            "http_non_get": "require",
+            "mcp_default": "require",
+            "file_write": "deny",
+            "shell": "deny"
+          },
+          "playbooks": [
+            {
+              "name": "Summarise meeting notes",
+              "when": "Someone pastes meeting notes, a call transcript or a long thread and wants a summary.",
+              "steps": "1. Give a two-sentence summary of what was decided.\n2. List the actions as 'Owner: action (due date)'. Write 'no owner yet' where none was named.\n3. List open questions separately.\n4. Leave out personal details that aren't needed, and never repeat an ID or card number."
+            },
+            {
+              "name": "Rewrite for a customer",
+              "when": "Someone wants an email or message to a customer rewritten, made friendlier or made more formal.",
+              "steps": "1. Keep every fact, amount and date exactly as written.\n2. Follow 'Writing at Acme': short sentences, active voice, no jargon.\n3. Open with what the customer needs to know, and end with one clear next step.\n4. Offer the rewrite, then one shorter alternative."
+            },
+            {
+              "name": "Translate to Hindi",
+              "when": "Someone asks for a translation into Hindi.",
+              "steps": "1. Translate into simple, everyday Hindi in Devanagari script.\n2. Keep product names, amounts and dates as they are.\n3. If a term has no common Hindi word, keep the English word.\n4. Say if any line was ambiguous, and how you read it."
+            }
+          ]
+        }
+      },
+      {
+        "id": "output",
+        "position": {
+          "x": 1320.0,
+          "y": 0.0
+        },
+        "type": "output",
+        "data": {
+          "citations": true
+        }
+      },
+      {
+        "id": "kb",
+        "position": {
+          "x": 640.0,
+          "y": -96.0
+        },
+        "type": "knowledge_base",
+        "data": {
+          "embedder": "voyage-3-large",
+          "reranker": "voyage-rerank-2.5",
+          "chunking": {
+            "strategy": "recursive",
+            "max_tokens": 800,
+            "overlap": 0.15
+          },
+          "contextual_retrieval": true,
+          "retrieval": {
+            "hybrid": true,
+            "top_k_dense": 40,
+            "top_k_sparse": 40,
+            "rrf_k": 60,
+            "rerank_top_n": 8,
+            "min_score": 0.2,
+            "max_queries": 3
+          },
+          "citations": true
+        }
+      },
+      {
+        "id": "tool:datetime",
+        "position": {
+          "x": 640.0,
+          "y": -192.0
+        },
+        "type": "tool",
+        "data": {
+          "key": "datetime",
+          "config": {},
+          "approval": "auto"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": null,
+        "source": "input",
+        "target": "guardrail"
+      },
+      {
+        "id": null,
+        "source": "memory",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "agent",
+        "target": "output"
+      },
+      {
+        "id": null,
+        "source": "guardrail",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "kb",
+        "target": "agent"
+      },
+      {
+        "id": null,
+        "source": "tool:datetime",
+        "target": "agent"
+      }
+    ]
+  },
+  "documents": [
+    {
+      "name": "Using the Company Assistant safely",
+      "text": "Using the Company Assistant safely (Acme, effective 1 April 2026)\n\nWhat you may paste. Your own drafts, meeting notes, public information and internal documents marked Internal. The assistant runs under Acme's agreement with its AI provider: what you send is not used to train models.\n\nWhat you must not paste. Passwords, one-time codes, PAN, Aadhaar or card numbers, salary details of others, and documents marked Restricted or Confidential, such as customer contracts and board papers. Remove them first, or ask the owning team.\n\nChecking answers. The assistant can be wrong. Check facts, figures and dates before you send anything it drafts, and you remain responsible for what you send.\n\nQuestions. Write to ai-help@acme.example, or ask in #ai-help."
+    },
+    {
+      "name": "Writing at Acme",
+      "text": "Writing at Acme\n\nPlain English. Short sentences, one idea each. Use active voice: 'We will refund you' rather than 'A refund will be issued'.\n\nNumbers and money. Write amounts in rupees with the symbol and Indian grouping: ₹1,50,000. Write dates as 12 March 2026.\n\nTone with customers. Warm and direct. Say what happens next and when. Apologise once, specifically, when we got something wrong.\n\nSign-off. Use your name and team, never 'Team Acme' alone."
+    },
+    {
+      "name": "Offices, hours and who to ask",
+      "text": "Offices, hours and who to ask\n\nOffices. Hyderabad (head office, HITEC City), Pune (Hinjewadi) and Bengaluru (Whitefield). Office hours are 9:30 to 18:30, Monday to Friday.\n\nWho to ask. IT problems: the IT desk on extension 4400. Pay, leave and policies: hr@acme.example. Expenses: finance-help@acme.example. Using AI at work: ai-help@acme.example.\n\nHolidays. The holiday list for the year is on the intranet under People > Holidays."
+    }
+  ],
+  "eval_suite": {
+    "name": "Company Assistant answers",
+    "config": {},
+    "cases": [
+      {
+        "input": "Search the company docs: can I paste a customer contract into the assistant?",
+        "expected": {
+          "reference": "No: customer contracts are Confidential; remove them or ask the owning team.",
+          "contains": [
+            "contracts"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Using the Company Assistant safely"
+          ]
+        },
+        "metadata": {
+          "persona": "account manager",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the company docs: is what I send used to train the AI models?",
+        "expected": {
+          "reference": "No, it runs under Acme's agreement and is not used to train models.",
+          "contains": [
+            "not used to train"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Using the Company Assistant safely"
+          ]
+        },
+        "metadata": {
+          "persona": "employee",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the company docs: how should I write an amount of money in rupees?",
+        "expected": {
+          "reference": "With the rupee symbol and Indian grouping, like ₹1,50,000.",
+          "contains": [
+            "₹1,50,000"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Writing at Acme"
+          ]
+        },
+        "metadata": {
+          "persona": "writer",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the company docs: who do I ask about using AI at work?",
+        "expected": {
+          "reference": "Write to ai-help@acme.example or ask in #ai-help.",
+          "contains": [
+            "ai-help@acme.example"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Using the Company Assistant safely"
+          ]
+        },
+        "metadata": {
+          "persona": "employee",
+          "question_kind": "single_fact"
+        }
+      },
+      {
+        "input": "Search the company docs: what are the office hours?",
+        "expected": {
+          "reference": "9:30 to 18:30, Monday to Friday.",
+          "contains": [
+            "18:30"
+          ],
+          "tools": [
+            "kb_search"
+          ],
+          "cites": true
+        },
+        "labels": {
+          "relevant_sources": [
+            "Offices, hours and who to ask"
+          ]
+        },
+        "metadata": {
+          "persona": "new joiner",
+          "question_kind": "single_fact"
+        }
+      }
+    ]
+  }
+}

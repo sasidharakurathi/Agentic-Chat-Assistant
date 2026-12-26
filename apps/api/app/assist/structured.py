@@ -25,7 +25,7 @@ from anthropic.types.beta import BetaMessage
 from pydantic import BaseModel, ValidationError
 
 from app.agent import claude_api
-from app.agent.models import SERVER_FALLBACK_MODELS, resolve_model
+from app.agent.models import SERVER_FALLBACK_MODELS, resolve_model, without_thinking
 from app.schemas.assistant_config import AssistantConfig
 
 T = TypeVar("T", bound=BaseModel)
@@ -75,6 +75,8 @@ async def ask(
         "system": system,
         "messages": [{"role": "user", "content": prompt}],
         "output_config": {"format": {"type": "json_schema", "schema": transform_schema(output)}},
+        # The router's verdict on Haiku 5.5 is a few tokens of JSON, capped at 200.
+        **without_thinking(model),
     }
     response: Message | BetaMessage
     async with claude_api.client(timeout_s) as api:

@@ -49,6 +49,8 @@ x-api-env: &api-env
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   GOOGLE_ALLOWED_DOMAIN: ${GOOGLE_ALLOWED_DOMAIN:-}
+  # Google Drive knowledge: a service account's JSON key, on one line. Empty: off.
+  GOOGLE_DRIVE_CREDENTIALS_JSON: ${GOOGLE_DRIVE_CREDENTIALS_JSON:-}
   # Admins act as admins only after a second factor (Phase 8.4).
   REQUIRE_ADMIN_2FA: ${REQUIRE_ADMIN_2FA:-true}
   # Office and VPN ranges that share one address (CIDRs, comma-separated).

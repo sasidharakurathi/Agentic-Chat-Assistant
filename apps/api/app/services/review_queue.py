@@ -5,8 +5,9 @@ become test cases, and the person who asked is told when it is fixed.
   gave a thumbs down, or whose conversation they said didn't solve it
   ("Did this solve it?" = no: its last answer). Only what the person chose
   to send: the notice promises builders see feedback you send (8.7), not
-  every turn that went wrong. A turn that failed or declined to answer is
-  said on an item that is already there, never a reason on its own.
+  every turn that went wrong. A turn that failed or declined to answer,
+  or an answer that failed a spot check (`services.spot_checks`), is said
+  on an item that is already there, never a reason on its own.
   Previews are the builders' own testing and evals the platform's, so
   neither counts. Open items are worked out from those signals; only a
   decision is stored (`models.review`).
@@ -35,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.errors import BadRequest, Conflict, NotFound
 from app.logging import get_logger
+from app.models.answer_check import AnswerCheck
 from app.models.assistant import Assistant, AssistantStatus, AssistantVersion
 from app.models.conversation import (
     Conversation,
@@ -60,6 +62,8 @@ SCAN = 500
 SWEEP_BATCH = 500
 
 THUMBS_DOWN, NOT_SOLVED, FAILED, DECLINED = "thumbs_down", "not_solved", "failed", "declined"
+#: The answer failed a spot check (`services.spot_checks`).
+LOW_SCORE = "low_score"
 
 
 @dataclass
@@ -96,6 +100,8 @@ class Item:
     fixed_version_number: int | None = None
     asker_told: bool = False
     conversation_id: uuid.UUID | None = None
+    #: The failing spot check's verdict, by dimension: score and rationale.
+    spot_check: dict[str, Any] | None = None
 
 
 def _aware(at: datetime) -> datetime:
@@ -186,10 +192,15 @@ async def _signals(
     for mid, status in (await session.execute(failed)).all():
         if mid in out:
             out[mid].reasons.add(DECLINED if status is RunStatus.refused else FAILED)
+    low = select(AnswerCheck.message_id).where(
+        AnswerCheck.message_id.in_(list(out)), AnswerCheck.passed.is_(False)
+    )
+    for mid in await session.scalars(low):
+        out[mid].reasons.add(LOW_SCORE)
     return out
 
 
-async def _question(session: AsyncSession, answer: Message) -> str:
+async def question_of(session: AsyncSession, answer: Message) -> str:
     """The person's message the answer replied to."""
     return (
         await session.scalar(
@@ -222,12 +233,17 @@ async def _item(
         suite_id = await session.scalar(
             select(EvalCase.suite_id).where(EvalCase.id == row.eval_case_id)
         )
+    verdict = (
+        await session.scalar(select(AnswerCheck.verdict).where(AnswerCheck.message_id == mid))
+        if LOW_SCORE in signal.reasons
+        else None
+    )
     return Item(
         id=mid,
         state=row.state if row is not None else ReviewState.open,
         reasons=sorted(signal.reasons),
         comment=signal.comment,
-        question=(await _question(session, answer))[:EXCERPT],
+        question=(await question_of(session, answer))[:EXCERPT],
         answer=answer.content[:EXCERPT],
         version_number=signal.version_number,
         created_at=signal.at or answer.created_at,
@@ -238,6 +254,7 @@ async def _item(
         fixed_version_number=row.fixed_version_number if row is not None else None,
         asker_told=row is not None and row.notified_at is not None,
         conversation_id=answer.conversation_id if admin else None,
+        spot_check=verdict,
     )
 
 
@@ -342,7 +359,7 @@ async def to_case(
     suite = await session.get(EvalSuite, suite_id)
     if suite is None or suite.assistant_id != assistant.id:
         raise NotFound("No such eval suite for this assistant", code="suite_not_found")
-    text = (question if question is not None else await _question(session, answer)).strip()
+    text = (question if question is not None else await question_of(session, answer)).strip()
     if not text:
         raise BadRequest("Write the question the test case asks", code="question_required")
     count = int(
@@ -535,6 +552,7 @@ __all__ = [
     "DECLINED",
     "EXCERPT",
     "FAILED",
+    "LOW_SCORE",
     "NOT_SOLVED",
     "THUMBS_DOWN",
     "Item",
@@ -544,5 +562,6 @@ __all__ = [
     "listing",
     "notify_fixed",
     "one",
+    "question_of",
     "to_case",
 ]

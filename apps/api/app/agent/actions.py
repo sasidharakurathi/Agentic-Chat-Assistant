@@ -509,8 +509,17 @@ def build_action_tools(
     return tools
 
 
+ASKER_NOTE = (
+    " It always runs for the person signed in to this chat: the platform fills in who they are, "
+    "so never ask them for their email or name, and it can't look anyone else up."
+)
+_ASKER_SLOT = re.compile(r":asker_(?:email|name|id)\b")
+
+
 def _description(action: DeclaredAction) -> str:
     text = action.title + (f". {action.description}" if action.description else "")
+    if _ASKER_SLOT.search(action.sql):
+        text += ASKER_NOTE
     if action.tier == "confirm":
         text += " The person asking confirms it on a card before it runs."
     elif action.tier == "approver":
@@ -545,6 +554,7 @@ def canonical(payload: dict[str, Any]) -> str:
 
 
 __all__ = [
+    "ASKER_NOTE",
     "BOUND_SLOTS",
     "TOOL_PREFIX",
     "ActionInputError",

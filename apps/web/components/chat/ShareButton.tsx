@@ -56,7 +56,7 @@ export function ShareButton({ conversationId }: { conversationId: string }) {
         }}
       >
         <Share2 aria-hidden className="size-4" />
-        Share
+        <span className="sr-only sm:not-sr-only">Share</span>
       </Button>
       <Dialog
         open={open}

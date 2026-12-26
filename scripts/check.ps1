@@ -19,7 +19,9 @@ try {
 finally { Pop-Location }
 
 Write-Host "==> pytest" -ForegroundColor Cyan
-Invoke-Native $py "-m" "pytest" "apps/api" "-q" "-m" "not integration"
+# One worker per CPU (pytest-xdist): each has its own temp folder and SQLite
+# database, so the unit tests don't share anything. It took 1h40m in one.
+Invoke-Native $py "-m" "pytest" "apps/api" "-q" "-m" "not integration" "-n" "auto"
 
 Write-Host "==> pytest (integration: needs Docker Postgres and Redis up)" -ForegroundColor Cyan
 # A test that can't reach Postgres or Redis fails instead of skipping, so a
@@ -27,6 +29,7 @@ Write-Host "==> pytest (integration: needs Docker Postgres and Redis up)" -Foreg
 # and the local models stay optional here: set REQUIRE_INTEGRATION=all when
 # the `datastores` profile is up and the models are downloaded.
 if (-not $env:REQUIRE_INTEGRATION) { $env:REQUIRE_INTEGRATION = "postgres,redis" }
+# Not in parallel: these share the dev Postgres, Redis and MinIO.
 Invoke-Native $py "-m" "pytest" "apps/api" "-q" "-m" "integration"
 
 # Both test processes have exited, so nothing holds their files open any

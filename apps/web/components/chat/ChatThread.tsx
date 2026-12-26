@@ -15,13 +15,17 @@ import { AnswerFeedback, SolvedPrompt, type Rated } from "@/components/chat/Answ
 import { ApprovalCard } from "@/components/chat/ApprovalCard";
 import {
   AttachButton,
+  MAX_FILES,
   MAX_IMAGES,
+  MessageFiles,
   MessageImages,
   ScreenshotTray,
   useScreenshots,
   type PendingShot,
+  type SentFile,
 } from "@/components/chat/Attachments";
 import { asSentence, failureText } from "@/components/chat/error-text";
+import { saveConversation, saveFailure } from "@/components/chat/ExportButton";
 import { GuardrailNotes } from "@/components/chat/GuardrailNotes";
 import { NOTICE_REQUIRED_EVENT } from "@/components/privacy/NoticeGate";
 import { Markdown } from "@/components/chat/Markdown";
@@ -35,7 +39,7 @@ import { useConfirm } from "@/components/ui/dialog";
 import { fieldClasses } from "@/components/ui/input";
 import { Lamp } from "@/components/ui/lamp";
 import { useToast } from "@/components/ui/toast";
-import { imageIds, splitBlocks } from "@/lib/message-blocks";
+import { fileBlocks, imageIds, splitBlocks } from "@/lib/message-blocks";
 import { looksLikeSecret } from "@/lib/typed-secrets";
 import {
   ApiError,
@@ -57,7 +61,6 @@ import { isOpen, pollDelayMs, titleWithPending } from "@/lib/approvals";
 import { formatCount, formatUsd } from "@/lib/format";
 import {
   SLASH_COMMANDS,
-  conversationMarkdown,
   parseInput,
   suggestCommands,
   type SlashCommand,
@@ -86,12 +89,17 @@ type Live = {
 /** What the conversation has cost so far. */
 type Spend = { cost: number; tokensIn: number; tokensOut: number };
 
+/** When to look for the assistant carrying on after a request ended: at
+ *  once, then a few times while the worker picks it up. */
+const CARRY_ON_LOOKS_MS = [0, 1500, 3000, 5000];
+
 /** One conversation (docs/DESIGN.md section 7, Chat): a header with the
  *  title and what it has cost, the turns in a centred column (your messages
  *  as muted plates on the right, answers as unboxed reading text with their
  *  tool steps, sources and run details), and the composer, which carries
  *  the running lamp and Stop while an answer is being written. Someone
  *  else's conversation (`readOnly`) has no composer: a note says why. */
+
 export function ChatThread({
   conversationId,
   assistantId,
@@ -177,12 +185,12 @@ export function ChatThread({
   const [requests, setRequests] = useState<Approval[]>([]);
   const openIds = useRef<Set<string>>(new Set());
   const toast = useToast();
-  // Screenshots (Phase 9.6): uploaded as they are picked or pasted, sent
-  // with the next message. `pendingShots`: the sent ones' previews, shown
-  // in your bubble until the saved message replaces it.
+  // Screenshots (Phase 9.6) and files: uploaded as they are picked or
+  // pasted, sent with the next message. `pendingShots`: the sent ones,
+  // shown in your bubble until the saved message replaces it.
   const shotProblem = useCallback((message: string) => toast(message, "error"), [toast]);
   const screenshots = useScreenshots(conversationId, shotProblem);
-  const [pendingShots, setPendingShots] = useState<string[]>([]);
+  const [pendingShots, setPendingShots] = useState<PendingShot[]>([]);
   const [stopping, setStopping] = useState(false);
   /** Said once in the composer's status line when a turn ends well, so a
    *  screen reader hears that the answer is there. */
@@ -247,9 +255,30 @@ export function ChatThread({
     }
   }, [conversationId, older]);
 
+  // The conversation on screen, for work that finishes after a switch.
+  const shownId = useRef(conversationId);
+  shownId.current = conversationId;
+  const sendingRef = useRef(false);
+  sendingRef.current = sending;
+
+  // A request that ended has its outcome in the thread, and the assistant
+  // carries on from it by itself: a turn the server starts, which is
+  // watched once it has begun. It is handed to a worker, so it can take a
+  // moment; one that ended with nothing to carry on from starts none.
+  const carryOn = useCallback(async () => {
+    for (const wait of CARRY_ON_LOOKS_MS) {
+      if (wait) await new Promise((done) => setTimeout(done, wait));
+      if (shownId.current !== conversationId || sendingRef.current) return;
+      const turnId = await loadMessages().catch(() => null);
+      if (turnId && shownId.current === conversationId && !sendingRef.current) {
+        void watchRef.current(turnId);
+        return;
+      }
+    }
+  }, [conversationId, loadMessages]);
+
   // The approval_required event only reaches whoever was watching the
-  // stream; a reload or another tab reads them back from the server. When
-  // one has ended since the last look, its outcome is in the thread now.
+  // stream; a reload or another tab reads them back from the server.
   const loadRequests = useCallback(async () => {
     try {
       const rows = (await approvalsApi.listAll(conversationId)).filter((r) => isOpen(r.status));
@@ -257,11 +286,11 @@ export function ChatThread({
       const ended = [...openIds.current].some((id) => !ids.has(id));
       openIds.current = ids;
       setRequests(rows);
-      if (ended) void loadMessages();
+      if (ended) void carryOn();
     } catch {
       /* a failed poll must not break the thread */
     }
-  }, [conversationId, loadMessages]);
+  }, [conversationId, carryOn]);
 
   // Looked at again while any is open: soon while one runs, now and then
   // while one waits (an approver may decide hours later).
@@ -413,7 +442,13 @@ export function ChatThread({
                 ...prev,
                 tools: [
                   ...prev.tools,
-                  { id: e.id, name: e.name, input: e.input, parent_id: e.parent_id },
+                  {
+                    id: e.id,
+                    name: e.name,
+                    input: e.input,
+                    parent_id: e.parent_id,
+                    withheld: e.withheld,
+                  },
                 ],
               };
             case "tool_result":
@@ -594,7 +629,7 @@ export function ChatThread({
       if ((!text && shots.length === 0) || sending) return;
       lastAttempt.current = text || null;
       setPendingUser(text);
-      setPendingShots(shots.map((s) => s.preview));
+      setPendingShots(shots);
       const ids = shots.flatMap((s) => (s.id ? [s.id] : []));
       await follow((onEvent, signal) => streamMessage(conversationId, text, onEvent, signal, ids), {
         watching: false,
@@ -713,18 +748,10 @@ export function ChatThread({
         case "memory":
           void showMemory();
           return;
-        case "export": {
-          const blob = new Blob([conversationMarkdown(title, messages)], {
-            type: "text/markdown",
-          });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = `${title.replace(/[^\w.-]+/g, "-").slice(0, 60) || "conversation"}.md`;
-          a.click();
-          URL.revokeObjectURL(url);
+        case "export":
+          // The server's export, as the Export button saves it: with sources.
+          saveConversation(conversationId).catch((err) => toast(saveFailure(err), "error"));
           return;
-        }
       }
     },
     [
@@ -737,8 +764,8 @@ export function ChatThread({
       sendText,
       stop,
       spend,
-      title,
       showMemory,
+      conversationId,
     ],
   );
 
@@ -806,6 +833,33 @@ export function ChatThread({
   const canRate = feedbackOn && !readOnly;
   const secretHint = looksLikeSecret(input);
   const lastAnswer = [...messages].reverse().find((m) => m.role === "assistant")?.id;
+  // Each request sits under the answer of the turn that made it: the first answer
+  // saved after it (an answer is saved as its turn ends). One whose turn is still
+  // running has no answer yet and stays at the end. Drawn after the last message,
+  // a request seemed to belong to whatever was asked next.
+  const answers = messages.filter((m) => m.role === "assistant");
+  const cardsUnder = new Map<string, Approval[]>();
+  const looseCards: Approval[] = [];
+  for (const r of requests) {
+    const at = Date.parse(r.created_at);
+    const host = answers.find((m) => Date.parse(m.created_at) >= at);
+    if (host) cardsUnder.set(host.id, [...(cardsUnder.get(host.id) ?? []), r]);
+    else looseCards.push(r);
+  }
+  const card = (r: Approval) => (
+    <ApprovalCard
+      key={`${r.id}:${r.status}:${r.input_sha256 ?? ""}`}
+      request={r}
+      mine={r.requested_by === me}
+      employee={employee}
+      onChanged={() => void loadRequests()}
+      onGone={(reason) => {
+        toast(`This request has moved on. ${asSentence(reason)}`);
+        void loadRequests();
+      }}
+    />
+  );
+
   const turns = messages.map((m) =>
     m.role === "user" ? (
       <UserTurn
@@ -813,46 +867,49 @@ export function ChatThread({
         text={m.content}
         conversationId={conversationId}
         imageIds={imageIds(m.blocks)}
+        files={fileBlocks(m.blocks)}
       />
     ) : m.role === "assistant" ? (
-      <AssistantTurn
-        key={m.id}
-        name={who}
-        text={m.content}
-        blocks={m.blocks}
-        assistantId={assistantId}
-        // Run details are the Studio's (Phase 8.1): not for an employee.
-        run={employee ? undefined : { conversationId, messageId: m.id }}
-        footer={
-          canRate ? (
-            <div className="flex flex-col gap-3">
-              <AnswerFeedback
-                value={rated[m.id]}
-                onChange={async (next) => {
-                  const saved = await conversations.rate(
-                    conversationId,
-                    m.id,
-                    next.rating,
-                    next.comment,
-                  );
-                  setRated((r) => ({
-                    ...r,
-                    [m.id]: { rating: saved.rating ?? null, comment: saved.comment ?? "" },
-                  }));
-                }}
-              />
-              {m.id === lastAnswer && !sending && (
-                <SolvedPrompt
-                  value={solved}
-                  onChange={async (yes) => {
-                    setSolved((await conversations.solve(conversationId, yes)).solved);
+      <Fragment key={m.id}>
+        <AssistantTurn
+          name={who}
+          text={m.content}
+          blocks={m.blocks}
+          assistantId={assistantId}
+          // Run details are the Studio's (Phase 8.1): not for an employee.
+          run={employee ? undefined : { conversationId, messageId: m.id }}
+          footer={
+            canRate ? (
+              <div className="flex flex-col gap-3">
+                <AnswerFeedback
+                  value={rated[m.id]}
+                  onChange={async (next) => {
+                    const saved = await conversations.rate(
+                      conversationId,
+                      m.id,
+                      next.rating,
+                      next.comment,
+                    );
+                    setRated((r) => ({
+                      ...r,
+                      [m.id]: { rating: saved.rating ?? null, comment: saved.comment ?? "" },
+                    }));
                   }}
                 />
-              )}
-            </div>
-          ) : undefined
-        }
-      />
+                {m.id === lastAnswer && !sending && (
+                  <SolvedPrompt
+                    value={solved}
+                    onChange={async (yes) => {
+                      setSolved((await conversations.solve(conversationId, yes)).solved);
+                    }}
+                  />
+                )}
+              </div>
+            ) : undefined
+          }
+        />
+        {cardsUnder.get(m.id)?.map(card)}
+      </Fragment>
     ) : (
       // A system or tool message: shown exactly as stored, never as Markdown.
       <p key={m.id} className="text-muted-foreground max-w-[68ch] break-words whitespace-pre-wrap">
@@ -925,7 +982,14 @@ export function ChatThread({
           )}
           {turns}
           {pendingUser !== null && (
-            <UserTurn text={pendingUser} conversationId={conversationId} previews={pendingShots} />
+            <UserTurn
+              text={pendingUser}
+              conversationId={conversationId}
+              previews={pendingShots.filter((s) => s.kind === "image").map((s) => s.preview)}
+              pendingFiles={pendingShots
+                .filter((s) => s.kind === "file")
+                .map((s) => ({ name: s.name ?? "File", size: s.size }))}
+            />
           )}
           {live && (
             <AssistantTurn
@@ -938,19 +1002,7 @@ export function ChatThread({
               assistantId={assistantId}
             />
           )}
-          {requests.map((r) => (
-            <ApprovalCard
-              key={`${r.id}:${r.status}:${r.input_sha256 ?? ""}`}
-              request={r}
-              mine={r.requested_by === me}
-              employee={employee}
-              onChanged={() => void loadRequests()}
-              onGone={(reason) => {
-                toast(`This request has moved on. ${asSentence(reason)}`);
-                void loadRequests();
-              }}
-            />
-          ))}
+          {looseCards.map(card)}
           {budgetNotes.map((note) => (
             // A budget 80% or more used: said, not blocking.
             <Alert key={note} tone="warning" role="status" className="max-w-[68ch]">
@@ -1099,7 +1151,7 @@ export function ChatThread({
             <div className="flex items-end gap-2">
               <AttachButton
                 onFiles={screenshots.add}
-                disabled={screenshots.shots.length >= MAX_IMAGES}
+                disabled={screenshots.shots.length >= MAX_IMAGES + MAX_FILES}
               />
               <textarea
                 ref={textareaRef}
@@ -1200,9 +1252,16 @@ export function ChatThread({
                   <span className="sr-only">{finished}</span>
                 ) : null}
               </p>
+              {/* A phone has no Enter to press or screenshot to paste: it
+                  gets the part that applies to it. */}
               <p id={hintId} className="text-small text-muted-foreground">
-                Enter sends. Shift+Enter adds a line. Type / for commands. Paste a screenshot to
-                attach it.
+                <span className="pointer-coarse:hidden">
+                  Enter sends. Shift+Enter adds a line. Type / for commands. Paste a screenshot, or
+                  use the clip to attach a screenshot or a file.
+                </span>
+                <span className="hidden pointer-coarse:inline">
+                  Type / for commands. Use the clip to attach a screenshot or a file.
+                </span>
               </p>
             </div>
           </div>
@@ -1213,12 +1272,15 @@ export function ChatThread({
 }
 
 /** Your own message, exactly as typed (never rendered as Markdown), on a
- *  muted plate at the right, with any screenshots sent with it above. */
+ *  muted plate at the right, with any screenshots and files sent with it
+ *  above. */
 function UserTurn({
   text,
   conversationId,
   imageIds: ids,
   previews,
+  files,
+  pendingFiles,
 }: {
   text: string;
   conversationId: string;
@@ -1226,11 +1288,16 @@ function UserTurn({
   imageIds?: string[];
   /** Screenshots just sent, as local previews. */
   previews?: string[];
+  /** Saved files, from the message's blocks. */
+  files?: SentFile[];
+  /** Files just sent, by name. */
+  pendingFiles?: { name: string; size?: number }[];
 }) {
   return (
     <article className="flex flex-col items-end gap-2">
       <h2 className="sr-only">You</h2>
       <MessageImages conversationId={conversationId} ids={ids} previews={previews} />
+      <MessageFiles conversationId={conversationId} files={files} pending={pendingFiles} />
       {text && (
         <div className="bg-muted text-foreground max-w-[85%] rounded-lg px-4 py-2.5 break-words whitespace-pre-wrap">
           {text}

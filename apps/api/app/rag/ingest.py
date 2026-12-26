@@ -13,10 +13,12 @@ the new one is approved. Previews search only current documents.
 
 Plan §5.1, points this module is responsible for:
 
-- **Stable ids.** The document id derives from the source and its content,
-  and a chunk id from ``(document_id, ordinal, content)``. A reindex of
-  unchanged content writes the same ids back, so a citation saved in an old
-  answer still resolves to its chunk.
+- **Stable ids.** The document id derives from the source, its content and
+  the settings it was cut with (``index_settings``), and a chunk id from
+  ``(document_id, ordinal, content)``. A reindex of unchanged content with
+  unchanged settings writes the same ids back, so a citation saved in an old
+  answer still resolves to its chunk. Other settings make another document,
+  so the one a version was approved with is never re-cut under it.
 - **Nothing paid for twice.** Before the old chunks are dropped, their context
   lines and vectors are kept by ``(ordinal, content)``. A context line is
   reused when the document's checksum is unchanged (it describes the chunk's
@@ -33,12 +35,14 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import uuid
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+import httpx
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -48,7 +52,7 @@ from app.models.usage import UsageEvent, UsageKind
 from app.rag import progress, sensitivity, usage
 from app.rag.chunking import ChunkSpan, chunk_document
 from app.rag.contextualize import ContextResult, apply_prefix, get_contextualizer
-from app.rag.embedders import Embedder, get_embedder
+from app.rag.embedders import Embedder, get_embedder, model_name
 from app.rag.embedders.voyage import batches
 from app.rag.fetch import UrlFetchError, fetch_url_text
 from app.rag.parsers import ParsedDocument, parse_by_mime, parse_text
@@ -107,22 +111,34 @@ def _sha(text: str | bytes) -> str:
     return hashlib.sha256(text.encode("utf-8") if isinstance(text, str) else text).hexdigest()
 
 
-def document_id_for(data_source_id: uuid.UUID, checksum: str | None = None) -> uuid.UUID:
+def document_id_for(
+    data_source_id: uuid.UUID, checksum: str | None = None, settings: str | None = None
+) -> uuid.UUID:
     """One source produces one current document. Its id follows the content
-    (Phase 7b.1), so a new copy kept beside an approved one has its own;
-    unchanged content keeps the id it has, whichever form that takes."""
+    (Phase 7b.1) and the settings it was cut with, so a new copy kept beside
+    an approved one has its own. The shorter forms are older documents' ids."""
     if checksum is None:
         return uuid.uuid5(_ID_NAMESPACE, f"document:{data_source_id}")
-    return uuid.uuid5(_ID_NAMESPACE, f"document:{data_source_id}:{checksum}")
+    if settings is None:
+        return uuid.uuid5(_ID_NAMESPACE, f"document:{data_source_id}:{checksum}")
+    return uuid.uuid5(_ID_NAMESPACE, f"document:{data_source_id}:{checksum}:{settings}")
+
+
+def index_settings(rag: RagConfig) -> str:
+    """A digest of the draft settings that shape a document's chunks: how it
+    is cut, and whether each chunk gets a context note. Retrieval settings
+    don't change what is stored, and the embedding model is the platform's
+    (a reindex re-embeds every copy it rewrites when that changes)."""
+    shape = {
+        "chunking": rag.chunking.model_dump(mode="json"),
+        "contextual_retrieval": rag.contextual_retrieval,
+    }
+    return _sha(json.dumps(shape, sort_keys=True))
 
 
 def chunk_id_for(document_id: uuid.UUID, ordinal: int, content: str) -> uuid.UUID:
     """Plan §5.1: chunk id = hash(document_id, ordinal, content)."""
     return uuid.uuid5(_ID_NAMESPACE, f"chunk:{document_id}:{ordinal}:{_sha(content)}")
-
-
-def _model_of(embedder: Embedder) -> str:
-    return str(getattr(embedder, "model", None) or embedder.name)
 
 
 async def _fetch(source: DataSource) -> Fetched:
@@ -133,6 +149,9 @@ async def _fetch(source: DataSource) -> Fetched:
         content = await get_object(source.object_key)
         mime = str(config.get("content_type", "application/octet-stream"))
         return Fetched(parse_by_mime(content, mime=mime, filename=source.name), mime, _sha(content))
+
+    if source.type == DataSourceType.google_drive:
+        return await _fetch_drive(source)
 
     if source.type == DataSourceType.url:
         if not source.uri:
@@ -154,6 +173,35 @@ async def _fetch(source: DataSource) -> Fetched:
     if not text.strip():
         raise IngestError("text data source has no content")
     return Fetched(parse_text(text.encode("utf-8")), "text/plain", _sha(text))
+
+
+async def _fetch_drive(source: DataSource) -> Fetched:
+    """The file as Drive has it now (`rag/gdrive.py`), and the version read,
+    so the sync knows when there is a newer one."""
+    from app.rag import gdrive
+
+    config = dict(source.config or {})
+    drive_id = str(config.get("drive_id") or "")
+    if not drive_id:
+        raise IngestError("Google Drive source has no file id")
+    drive = gdrive.client()
+    try:
+        found = await drive.file(drive_id)
+        content = await drive.content(found)
+    except gdrive.DriveError as exc:
+        raise IngestError(str(exc)) from exc
+    # A sheet comes as CSV: read as plain text, a row a line.
+    mime = "text/plain" if found.read_as == "text/csv" else found.read_as
+    parsed = parse_by_mime(content, mime=mime, filename=found.name)
+    source.config = {
+        **config,
+        "drive_version": found.version,
+        "drive_mime": found.mime,
+        "drive_modified": found.modified,
+        "drive_missing": False,
+    }
+    source.uri = found.link
+    return Fetched(parsed, mime, _sha(content))
 
 
 def _record_context_cost(
@@ -231,9 +279,66 @@ async def _load_cache(
     return cache
 
 
+@dataclass
+class _Previous:
+    """What the previous index of a source leaves the new one."""
+
+    #: The id the document takes.
+    document_id: uuid.UUID
+    #: What its chunks cost to make, to reuse.
+    cache: dict[tuple[int, str], _Cached]
+    #: A copy a version uses is exactly this one: it stays as it is, and
+    #: nothing is written.
+    kept_as_is: bool = False
+
+
+async def _adoptable(
+    session: AsyncSession,
+    current: list[Document],
+    checksum: str,
+    contextual: bool,
+    spans: list[ChunkSpan],
+) -> Document | None:
+    """A document indexed before settings were recorded that is exactly
+    what this run would write: the same chunks, with context notes if this
+    run writes them and without if not. It is this index, so it keeps its
+    id and its chunks' ids instead of turning into a copy of itself."""
+    planned = sorted((s.ordinal, _sha(s.text)) for s in spans)
+    for doc in current:
+        if doc.index_settings is not None or doc.checksum != checksum:
+            continue
+        rows = (
+            await session.execute(
+                select(Chunk.ordinal, Chunk.content, Chunk.context_prefix).where(
+                    Chunk.document_id == doc.id
+                )
+            )
+        ).all()
+        stored = sorted((ordinal, _sha(content)) for ordinal, content, _ in rows)
+        noted = any(prefix for _, _, prefix in rows)
+        if stored == planned and noted == contextual:
+            return doc
+    return None
+
+
+async def _report_kept(session: AsyncSession, document_id: uuid.UUID, report: IngestReport) -> None:
+    """The report for an index left as it was: everything in it reused."""
+    prefixes = list(
+        await session.scalars(select(Chunk.context_prefix).where(Chunk.document_id == document_id))
+    )
+    report.chunks = report.reused_embeddings = len(prefixes)
+    report.reused_context = sum(1 for p in prefixes if p)
+
+
 async def _drop_previous_index(
-    session: AsyncSession, source: DataSource, checksum: str
-) -> tuple[uuid.UUID, dict[tuple[int, str], _Cached]]:
+    session: AsyncSession,
+    source: DataSource,
+    checksum: str,
+    settings: str,
+    *,
+    contextual: bool = False,
+    spans: list[ChunkSpan] | None = None,
+) -> _Previous:
     """Reindex safety: drop the document this source produced before, so its
     chunks are gone before the fresh ones are written (in the same
     transaction). What they cost to make is kept first, and returned, with
@@ -241,15 +346,54 @@ async def _drop_previous_index(
 
     A document a submitted or approved version names is kept instead,
     marked superseded (Phase 7b.1): Chat answers from the copy an admin
-    approved until a version with the new one is approved."""
+    approved until a version with the new one is approved.
+
+    Only a copy of this content cut with these settings (its "twin") keeps
+    its id. When a version uses the twin, it is used as it is, never
+    rebuilt: a rebuild could re-note or re-embed it (the environment or the
+    budget decide whether notes are written). Unchanged content under
+    other settings used to be rewritten in place, so a version's approved
+    chunks were re-cut with draft settings and nothing noticed.
+
+    Takes the source's lock first, held until the ingestion commits: what is
+    current is read after any other job for this source has finished."""
+    await _one_writer_per_source(session, source.id)
     existing = list(
         await session.scalars(select(Document).where(Document.data_source_id == source.id))
     )
     current = [d for d in existing if d.superseded_at is None]
-    same = next((d for d in current if d.checksum == checksum), None)
-    new_id = same.id if same is not None else document_id_for(source.id, checksum)
-    cache = await _load_cache(session, current)
+    twin = next(
+        (d for d in existing if d.checksum == checksum and d.index_settings == settings), None
+    ) or await _adoptable(session, current, checksum, contextual, spans or [])
     kept = await manifest.kept_documents(session, source.assistant_id)
+
+    if twin is not None and twin.id in kept:
+        twin.index_settings = settings
+        twin.superseded_at = None
+        for doc in current:
+            if doc is twin:
+                continue
+            if doc.id in kept:
+                doc.superseded_at = datetime.now(UTC)
+            else:
+                await session.delete(doc)
+        await session.flush()
+        await manifest.sweep_superseded(session, source.assistant_id)
+        return _Previous(twin.id, {}, kept_as_is=True)
+
+    new_id = twin.id if twin is not None else document_id_for(source.id, checksum, settings)
+    # A twin's chunks are exactly the ones about to be written: reuse only
+    # its own notes and vectors, not another copy's for the same text.
+    cache = await _load_cache(session, [twin] if twin is not None else current)
+    if twin is None and source.library_source_id is not None:
+        # A library copy (`services.library`): what its siblings paid for,
+        # for the same content. The same checks decide what is reused.
+        from app.services import library
+
+        siblings = await _load_cache(
+            session, await library.sibling_documents(session, source, checksum)
+        )
+        cache = {**siblings, **cache}
     gone: set[uuid.UUID] = set()
     for doc in existing:
         if doc.id == new_id or (doc.id not in kept and doc.superseded_at is None):
@@ -267,7 +411,7 @@ async def _drop_previous_index(
             session.expunge(obj)
     # Superseded copies of this source that no version needs any more.
     await manifest.sweep_superseded(session, source.assistant_id)
-    return new_id, cache
+    return _Previous(new_id, cache)
 
 
 async def _context_prefixes(
@@ -335,7 +479,7 @@ async def _embeddings(
     cache: dict[tuple[int, str], _Cached],
     report: IngestReport,
 ) -> list[list[float]]:
-    model = _model_of(embedder)
+    model = model_name(embedder)
     vectors: list[list[float] | None] = [None] * len(spans)
     todo: list[int] = []
     for i, (span, prefix) in enumerate(zip(spans, prefixes, strict=True)):
@@ -363,6 +507,49 @@ async def _embeddings(
     return [v for v in vectors if v is not None]
 
 
+async def _write_chunks(
+    session: AsyncSession,
+    source: DataSource,
+    document_id: uuid.UUID,
+    spans: list[ChunkSpan],
+    prefixes: list[str | None],
+    vectors: list[list[float]],
+    report: IngestReport,
+) -> None:
+    await progress.report(source.id, "writing")
+    records = [
+        ChunkRecord(
+            id=chunk_id_for(document_id, span.ordinal, span.text),
+            document_id=document_id,
+            assistant_id=source.assistant_id,
+            org_id=source.org_id,
+            ordinal=span.ordinal,
+            # The prefix is embedded with the chunk but never replaces
+            # its stored `content` — a citation has to quote the
+            # document, not a model's description of it.
+            content=span.text,
+            context_prefix=prefix,
+            embedding=vector,
+            token_count=span.token_count,
+            # `start`/`end` are char offsets into the document's
+            # normalized text — what a citation needs to say "this
+            # came from characters 4100-4900 of the source."
+            metadata={
+                "breadcrumb": span.breadcrumb,
+                "page": span.page,
+                "page_end": span.page_end,
+                "start": span.start,
+                "end": span.end,
+                # Which model made the vector: a reindex reuses it
+                # only while that is still the model in use.
+                "embedding_model": report.embedding_model,
+            },
+        )
+        for span, vector, prefix in zip(spans, vectors, prefixes, strict=True)
+    ]
+    await PgVectorStore().upsert(session, records)
+
+
 async def ingest_data_source(session: AsyncSession, data_source_id: uuid.UUID) -> None:
     source = await session.get(DataSource, data_source_id)
     if source is None:
@@ -380,6 +567,9 @@ async def ingest_data_source(session: AsyncSession, data_source_id: uuid.UUID) -
     try:
         fetched = await _fetch(source)
         scanned = sensitivity.scan(fetched.parsed.text, fetched.checksum)
+        # Who may read it as it is now, not when the job started: a source
+        # made everyone's while it was fetched is held back like any other.
+        await session.refresh(source, ["everyone", "sensitive_confirmed_checksum"])
         if (
             scanned.flagged
             and source.everyone
@@ -400,64 +590,48 @@ async def ingest_data_source(session: AsyncSession, data_source_id: uuid.UUID) -
         embedder = get_embedder()
         report = IngestReport(
             chunks=len(spans),
-            embedding_model=_model_of(embedder),
+            embedding_model=model_name(embedder),
             sensitive=scanned.as_json() if scanned.counts else None,
         )
 
-        document_id, cache = await _drop_previous_index(session, source, fetched.checksum)
-
-        document = Document(
-            id=document_id,
-            data_source_id=source.id,
-            assistant_id=source.assistant_id,
-            org_id=source.org_id,
-            title=fetched.parsed.title or source.name,
-            source_uri=source.uri,
-            mime=fetched.mime,
-            checksum=fetched.checksum,
-            page_count=fetched.parsed.page_count,
-            token_count=sum(s.token_count for s in spans),
+        shape = index_settings(rag)
+        previous = await _drop_previous_index(
+            session,
+            source,
+            fetched.checksum,
+            shape,
+            # Whether this run writes notes: the setting, and the environment.
+            contextual=get_contextualizer(rag.contextual_retrieval).enabled,
+            spans=spans,
         )
-        session.add(document)
-        await session.flush()
-
-        if spans:
-            prefixes, spent_context = await _context_prefixes(
-                session, source, fetched, spans, rag, cache, report
+        if previous.kept_as_is:
+            # A version uses exactly this index: it stays as it is.
+            await _report_kept(session, previous.document_id, report)
+        else:
+            document = Document(
+                id=previous.document_id,
+                data_source_id=source.id,
+                assistant_id=source.assistant_id,
+                org_id=source.org_id,
+                title=fetched.parsed.title or source.name,
+                source_uri=source.uri,
+                mime=fetched.mime,
+                checksum=fetched.checksum,
+                index_settings=shape,
+                page_count=fetched.parsed.page_count,
+                token_count=sum(s.token_count for s in spans),
             )
-            vectors = await _embeddings(source, embedder, spans, prefixes, cache, report)
-            await progress.report(source.id, "writing")
-            records = [
-                ChunkRecord(
-                    id=chunk_id_for(document.id, span.ordinal, span.text),
-                    document_id=document.id,
-                    assistant_id=source.assistant_id,
-                    org_id=source.org_id,
-                    ordinal=span.ordinal,
-                    # The prefix is embedded with the chunk but never replaces
-                    # its stored `content` — a citation has to quote the
-                    # document, not a model's description of it.
-                    content=span.text,
-                    context_prefix=prefix,
-                    embedding=vector,
-                    token_count=span.token_count,
-                    # `start`/`end` are char offsets into the document's
-                    # normalized text — what a citation needs to say "this
-                    # came from characters 4100-4900 of the source."
-                    metadata={
-                        "breadcrumb": span.breadcrumb,
-                        "page": span.page,
-                        "page_end": span.page_end,
-                        "start": span.start,
-                        "end": span.end,
-                        # Which model made the vector: a reindex reuses it
-                        # only while that is still the model in use.
-                        "embedding_model": report.embedding_model,
-                    },
+            session.add(document)
+            await session.flush()
+
+            if spans:
+                prefixes, spent_context = await _context_prefixes(
+                    session, source, fetched, spans, rag, previous.cache, report
                 )
-                for span, vector, prefix in zip(spans, vectors, prefixes, strict=True)
-            ]
-            await PgVectorStore().upsert(session, records)
+                vectors = await _embeddings(
+                    source, embedder, spans, prefixes, previous.cache, report
+                )
+                await _write_chunks(session, source, document.id, spans, prefixes, vectors, report)
 
         session.add_all(_usage_rows(source, used))
         report.cost_usd = round(
@@ -475,10 +649,93 @@ async def ingest_data_source(session: AsyncSession, data_source_id: uuid.UUID) -
         await _record_failure(session, data_source_id, STOPPED, spent_context, used)
         raise
     except Exception as exc:
-        await _record_failure(session, data_source_id, str(exc), spent_context, used)
+        if await _failed(session, data_source_id, exc, spent_context, used):
+            return  # queued to try again
         raise
     finally:
         await progress.clear(data_source_id)
+
+
+#: A source that runs into the embedding provider's rate limit, after the
+#: calls themselves have waited it out (`http_retry`), goes back on the queue
+#: instead of failing: up to this many times, this far apart. A dozen sources
+#: uploaded together on a Voyage account without a payment method (3 requests
+#: a minute) used to leave most of them in "error", each to be reindexed by hand.
+RATE_LIMIT_RETRIES = 5
+RATE_LIMIT_RETRY_S = 120
+
+
+def _rate_limited(exc: BaseException) -> bool:
+    return (
+        isinstance(exc, httpx.HTTPStatusError)
+        and exc.response.status_code == httpx.codes.TOO_MANY_REQUESTS
+    )
+
+
+async def _failed(
+    session: AsyncSession,
+    data_source_id: uuid.UUID,
+    exc: Exception,
+    spent_context: tuple[str, ContextResult] | None,
+    used: Meter,
+) -> bool:
+    """Record a failed ingestion, or queue it to try again when it was the
+    provider's rate limit (True)."""
+    if _rate_limited(exc) and await _retry_later(session, data_source_id, spent_context, used):
+        return True
+    await _record_failure(session, data_source_id, str(exc), spent_context, used)
+    return False
+
+
+async def _retry_later(
+    session: AsyncSession,
+    data_source_id: uuid.UUID,
+    spent_context: tuple[str, ContextResult] | None,
+    used: Meter,
+) -> bool:
+    """Put the source back on the queue to try again in RATE_LIMIT_RETRY_S,
+    pending and saying so. False when it has tried enough, or the queue is
+    down: then it fails like any other error."""
+    from app import queue
+
+    await session.rollback()
+    source = await session.get(DataSource, data_source_id)
+    if source is None:  # pragma: no cover - deleted mid-ingest
+        return True
+    report = dict(source.ingest_report or {})
+    tries = int((report.get("rate_limited") or {}).get("attempts") or 0) + 1
+    if tries > RATE_LIMIT_RETRIES:
+        return False
+    if not await queue.enqueue_ingest(data_source_id, defer_s=RATE_LIMIT_RETRY_S):
+        return False
+    retry_at = datetime.now(UTC) + timedelta(seconds=RATE_LIMIT_RETRY_S)
+    # An earlier index's report stays (and its index, which nothing touched).
+    report["rate_limited"] = {"attempts": tries, "retry_at": retry_at.isoformat()}
+    source.status = DataSourceStatus.pending
+    source.error = None
+    source.ingest_report = report
+    # What was spent before the limit was hit is recorded, as on a failure.
+    if spent_context is not None:
+        _record_context_cost(session, source, *spent_context)
+    session.add_all(_usage_rows(source, used))
+    await session.commit()
+    return True
+
+
+async def _one_writer_per_source(session: AsyncSession, source_id: uuid.UUID) -> None:
+    """Hold the source's lock until this ingestion commits or rolls back.
+
+    Two jobs for one source (a reindex clicked while one ran) each found the
+    same current copy, superseded it, and wrote their own: two current copies,
+    both searched. Now the second waits here until the first commits, then
+    replaces what the first wrote. Postgres only: SQLite already lets one
+    writer in at a time."""
+    if session.get_bind().dialect.name != "postgresql":
+        return
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"ingest:{source_id}"},
+    )
 
 
 #: What a source says when its ingestion was cancelled part-way.
@@ -519,5 +776,6 @@ __all__ = [
     "IngestReport",
     "chunk_id_for",
     "document_id_for",
+    "index_settings",
     "ingest_data_source",
 ]

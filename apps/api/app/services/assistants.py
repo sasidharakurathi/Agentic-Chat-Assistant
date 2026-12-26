@@ -814,7 +814,11 @@ async def delete(
         key
         for key in (
             await session.scalars(
-                select(DataSource.object_key).where(DataSource.assistant_id == assistant_id)
+                # Not a library copy's: that file is the library item's.
+                select(DataSource.object_key).where(
+                    DataSource.assistant_id == assistant_id,
+                    DataSource.library_source_id.is_(None),
+                )
             )
         ).all()
         if key

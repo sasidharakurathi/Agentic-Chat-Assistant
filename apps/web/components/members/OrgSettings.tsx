@@ -87,6 +87,8 @@ export function OrgSettings({ orgId, onRenamed }: { orgId: string; onRenamed: ()
     (draft.privacy_contact ?? "").trim().toLowerCase() !== (saved.privacy_contact ?? "") ||
     draft.action_expiry_hours !== saved.action_expiry_hours ||
     draft.action_reminder_hours !== saved.action_reminder_hours ||
+    draft.spot_check_percent !== saved.spot_check_percent ||
+    draft.spot_check_monthly_usd !== saved.spot_check_monthly_usd ||
     SWITCHES.some(({ key }) => draft[key] !== saved[key]) ||
     JSON.stringify(draft.internal_destinations) !== JSON.stringify(saved.internal_destinations);
 
@@ -102,6 +104,8 @@ export function OrgSettings({ orgId, onRenamed }: { orgId: string; onRenamed: ()
         action_reminder_hours: draft.action_reminder_hours,
         internal_destinations: draft.internal_destinations,
         builder_monthly_usd: cap ?? null,
+        spot_check_percent: draft.spot_check_percent,
+        spot_check_monthly_usd: draft.spot_check_monthly_usd,
         ...Object.fromEntries(SWITCHES.map(({ key }) => [key, draft[key]])),
       });
       if (next.name !== saved.name) onRenamed();
@@ -224,6 +228,56 @@ export function OrgSettings({ orgId, onRenamed }: { orgId: string; onRenamed: ()
           onChange={(e) => setBuilderCap(e.target.value)}
         />
       </div>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-1">Spot checks of answers in Chat</legend>
+        <p id={`${nameId}-spot-hint`} className="text-small text-muted-foreground max-w-[60ch]">
+          The judge model grades this share of live answers, for a quality trend on each
+          assistant&apos;s Feedback tab. Builders see only the scores. Each check is a paid call to
+          the judge, so it stops at the monthly limit. 0% turns it off. Your privacy notice should
+          say a sample of answers is graded.
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${nameId}-spot-percent`}>Answers checked (%)</Label>
+            <Input
+              id={`${nameId}-spot-percent`}
+              type="number"
+              min={0}
+              max={100}
+              step={0.5}
+              className="w-32"
+              aria-describedby={`${nameId}-spot-hint`}
+              disabled={!editable}
+              value={draft.spot_check_percent ?? 0}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  spot_check_percent: Math.min(100, Math.max(0, Number(e.target.value) || 0)),
+                })
+              }
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${nameId}-spot-cap`}>Monthly limit (USD)</Label>
+            <Input
+              id={`${nameId}-spot-cap`}
+              type="number"
+              min={0}
+              step={1}
+              className="w-32"
+              aria-describedby={`${nameId}-spot-hint`}
+              disabled={!editable}
+              value={draft.spot_check_monthly_usd ?? 5}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  spot_check_monthly_usd: Math.max(0, Number(e.target.value) || 0),
+                })
+              }
+            />
+          </div>
+        </div>
+      </fieldset>
       <InternalDestinations
         value={draft.internal_destinations ?? []}
         editable={editable}

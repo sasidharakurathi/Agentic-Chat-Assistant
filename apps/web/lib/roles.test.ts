@@ -15,6 +15,10 @@ describe("what an employee reaches (Phase 8.1)", () => {
     expect(employeeMayOpen("/approvals")).toBe(true);
     // A request's own page, where emails link (Phase 9.2).
     expect(employeeMayOpen("/approvals/abc")).toBe(true);
+    // A source's owner may be an employee: questions put to them.
+    expect(employeeMayOpen("/questions")).toBe(true);
+    // Their own scheduled questions.
+    expect(employeeMayOpen("/scheduled")).toBe(true);
   });
 
   it("is not the Studio, nor a preview", () => {

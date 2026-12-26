@@ -340,7 +340,16 @@ async def test_a_single_question_case_is_scored_exactly_as_before(
     run = await _finished(client, org_headers, await _start(client, org_headers, sid))
     ok, broken = run["results"]
     assert ok["passed"] is True and ok["turns"] == []
-    assert set(ok["scores"]) == {"checks", "judge", "retrieval", "tools", "citations"}
+    # KG-0 added answer-level retrieval for every case; "turns" is still only
+    # a multi-turn case's.
+    assert set(ok["scores"]) == {
+        "checks",
+        "judge",
+        "retrieval",
+        "retrieval_turn",
+        "tools",
+        "citations",
+    }
     assert "turns" not in broken["scores"]
     # The error is the turn's own words, with no "Turn 1 of 1" in front.
     assert broken["error"] and not broken["error"].startswith("Turn ")

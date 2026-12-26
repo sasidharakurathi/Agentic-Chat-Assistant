@@ -9,6 +9,7 @@ database or an MCP server, which one.
 - `sql_*`, `mongo_*` -> the database node for the call's `connection_id`;
 - `http_request`, `calculator`, `datetime`, `WebSearch` -> that tool node;
 - `memory` -> the memory node;
+- `read_playbook` -> the agent node, whose playbooks they are;
 - `mcp__<server>__<tool>` -> that MCP server's node (by the server's name);
 - `Agent` (a delegation) -> the subagent node for its role;
 - a guardrail finding -> the guardrail node.
@@ -38,6 +39,8 @@ _CAPS: dict[str, tuple[str, str | None, bool]] = {
     **dict.fromkeys(_DB_TOOLS, ("database", "connection_id", True)),
     **dict.fromkeys(("http_request", "calculator", "datetime"), ("tool", "key", False)),
     "memory": ("memory", None, False),
+    # A playbook is the agent's own (it rides on the agent node).
+    "read_playbook": ("agent", None, False),
 }
 
 #: Nodes every run goes through: the message passes the guardrails (their

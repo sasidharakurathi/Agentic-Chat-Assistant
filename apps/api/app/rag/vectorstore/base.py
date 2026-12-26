@@ -57,10 +57,13 @@ class VectorStore(Protocol):
         top_k: int,
         source_ids: list[uuid.UUID] | None = None,
         document_ids: list[uuid.UUID] | None = None,
+        embedding_model: str | None = None,
     ) -> list[ScoredChunk]:
         """Dense kNN search (cosine distance) scoped to one assistant's chunks,
         optionally narrowed to specific data sources, and to specific
-        documents (the copies a version was approved with, Phase 7b.1)."""
+        documents (the copies a version was approved with, Phase 7b.1).
+        `embedding_model`: only chunks that model embedded (and ones that
+        don't say), since a vector from another model means nothing here."""
         ...
 
     async def query_sparse(

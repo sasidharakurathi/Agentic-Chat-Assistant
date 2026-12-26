@@ -10,6 +10,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from app.evals.judge import DIMENSIONS
+from app.schemas.evals import MIN_CASES_PER_KIND, QUESTION_KINDS
 
 
 def verdict(scores: Mapping[str, Any], error: str | None) -> bool:
@@ -38,6 +39,12 @@ def _judge_metrics(judged: list[Mapping[str, Any]]) -> dict[str, Any] | None:
     return out
 
 
+def _share(scored: list[Mapping[str, Any]], key: str) -> float | None:
+    """How many of the cases that measured `key` had it true. A run from
+    before the measure existed has none, and reports None, not 0."""
+    return _mean([1.0 if s[key] else 0.0 for s in scored if key in s])
+
+
 def _retrieval_metrics(scored: list[Mapping[str, Any]]) -> dict[str, Any] | None:
     if not scored:
         return None
@@ -46,8 +53,63 @@ def _retrieval_metrics(scored: list[Mapping[str, Any]]) -> dict[str, Any] | None
         "recall": _mean([float(s["recall"]) for s in scored]),
         "mrr": _mean([float(s["reciprocal_rank"]) for s in scored]),
         "ndcg": _mean([float(s["ndcg"]) for s in scored]),
+        # Questions where every labelled source came back (KG-0).
+        "all_required": _share(scored, "all_required"),
         # Questions where nothing relevant surfaced at all.
         "missed": sum(1 for s in scored if not s.get("hit")),
+    }
+
+
+def _turn_metrics(scored: list[Mapping[str, Any]]) -> dict[str, Any] | None:
+    """Retrieval over each whole answer (KG-0): no rank, so no MRR or nDCG."""
+    if not scored:
+        return None
+    return {
+        "cases": len(scored),
+        "recall": _mean([float(s["recall"]) for s in scored]),
+        "all_required": _share(scored, "all_required"),
+        "missed": sum(1 for s in scored if not s.get("hit")),
+    }
+
+
+def _scored(rows: list[Mapping[str, Any]], key: str) -> list[Mapping[str, Any]]:
+    return [
+        r["scores"][key]
+        for r in rows
+        # One that couldn't be scored carries only an "error".
+        if isinstance(r["scores"].get(key), Mapping) and "recall" in r["scores"][key]
+    ]
+
+
+def _outcome(rows: list[Mapping[str, Any]]) -> dict[str, Any]:
+    """How a set of cases did: the whole run's numbers, or one kind's."""
+    judged = [r["scores"]["judge"] for r in rows if isinstance(r["scores"].get("judge"), Mapping)]
+    passed = sum(1 for r in rows if r["passed"])
+    return {
+        "cases": len(rows),
+        "passed": passed,
+        "pass_rate": round(passed / len(rows), 4) if rows else None,
+        "judge": _judge_metrics([j for j in judged if "error" not in j]),
+        "retrieval": _retrieval_metrics(_scored(rows, "retrieval")),
+        "retrieval_turn": _turn_metrics(_scored(rows, "retrieval_turn")),
+    }
+
+
+def _by_kind(rows: list[Mapping[str, Any]]) -> dict[str, Any] | None:
+    """Each kind of question on its own (KG-0), in `QUESTION_KINDS` order;
+    None when no case says what kind it is. `few`: too few cases of the kind
+    for its numbers to mean much."""
+    groups: dict[str, list[Mapping[str, Any]]] = {}
+    for r in rows:
+        kind = r["scores"].get("kind")
+        if isinstance(kind, str) and kind:
+            groups.setdefault(kind, []).append(r)
+    if not groups:
+        return None
+    order = [k for k in QUESTION_KINDS if k in groups] + sorted(set(groups) - set(QUESTION_KINDS))
+    return {
+        kind: {**_outcome(groups[kind]), "few": len(groups[kind]) < MIN_CASES_PER_KIND}
+        for kind in order
     }
 
 
@@ -58,25 +120,19 @@ def summarize(results: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     rows = list(results)
     checks = [c for r in rows for c in (r["scores"].get("checks") or [])]
     judged = [r["scores"]["judge"] for r in rows if isinstance(r["scores"].get("judge"), Mapping)]
-    graded = [j for j in judged if "error" not in j]
-    retrieved = [
-        r["scores"]["retrieval"]
-        for r in rows
-        # One that couldn't be scored carries only an "error".
-        if isinstance(r["scores"].get("retrieval"), Mapping)
-        and "recall" in r["scores"]["retrieval"]
-    ]
-    passed = sum(1 for r in rows if r["passed"])
+    whole = _outcome(rows)
     return {
-        "cases": len(rows),
-        "passed": passed,
-        "failed": len(rows) - passed,
+        "cases": whole["cases"],
+        "passed": whole["passed"],
+        "failed": whole["cases"] - whole["passed"],
         "errors": sum(1 for r in rows if r.get("error")),
-        "pass_rate": round(passed / len(rows), 4) if rows else None,
+        "pass_rate": whole["pass_rate"],
         "checks": {"total": len(checks), "passed": sum(1 for c in checks if c.get("passed"))},
-        "judge": _judge_metrics(graded),
-        "judge_errors": len(judged) - len(graded),
-        "retrieval": _retrieval_metrics(retrieved),
+        "judge": whole["judge"],
+        "judge_errors": sum(1 for j in judged if "error" in j),
+        "retrieval": whole["retrieval"],
+        "retrieval_turn": whole["retrieval_turn"],
+        "by_kind": _by_kind(rows),
     }
 
 

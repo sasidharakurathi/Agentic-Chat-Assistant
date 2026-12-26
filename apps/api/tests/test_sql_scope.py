@@ -112,12 +112,16 @@ async def test_only_postgres_can_be_scoped(client: AsyncClient, tmp_path: Path) 
     assert (r.status_code, r.json()["error"]["code"]) == (400, "scope_needs_postgres")
 
 
-async def _query(aid: str, cid: str, asker: Asker | None) -> dict[str, Any]:
-    tools = {
+def _tools(aid: str, cid: str, asker: Asker | None) -> dict[str, Any]:
+    return {
         t.name: t
         for t in caps_sql.build_sql_tools(uuid.UUID(aid), [DatabaseRef(connection_id=cid)], asker)
     }
-    return await tools["sql_query"].handler({"connection_id": cid, "sql": "SELECT id FROM leave"})
+
+
+async def _query(aid: str, cid: str, asker: Asker | None) -> dict[str, Any]:
+    tool = _tools(aid, cid, asker)["sql_query"]
+    return await tool.handler({"connection_id": cid, "sql": "SELECT id FROM leave"})
 
 
 async def test_a_scoped_query_carries_the_asker_and_refuses_without_one(
@@ -136,6 +140,10 @@ async def test_a_scoped_query_carries_the_asker_and_refuses_without_one(
     assert not ok.get("is_error"), ok
     (call,) = fake.calls
     assert call["asker_email"] == "pat@example.com"
+    # The model is told the rows are the asker's, or it doubts they are.
+    assert "every row a query returns is theirs" in ok["content"][0]["text"]
+    listed = await _tools(aid, cid, PAT)["sql_list_schemas"].handler({})
+    assert caps_sql.SCOPED in listed["content"][0]["text"]
 
 
 async def test_an_unscoped_connection_is_not_told_who_asks(
@@ -145,9 +153,12 @@ async def test_an_unscoped_connection_is_not_told_who_asks(
     cid = await _postgres(client, h, aid, scoped=False)
     fake = FakeAdapter()
     monkeypatch.setattr(caps_sql, "get_sql_adapter", lambda _engine: fake)
-    await _query(aid, cid, PAT)
+    plain = await _query(aid, cid, PAT)
     (call,) = fake.calls
     assert call["asker_email"] is None
+    assert "theirs" not in plain["content"][0]["text"]
+    listed = await _tools(aid, cid, PAT)["sql_list_schemas"].handler({})
+    assert caps_sql.SCOPED not in listed["content"][0]["text"]
 
 
 async def test_a_declared_action_on_a_scoped_connection_needs_an_asker(

@@ -136,6 +136,9 @@ class ProvidersOut(ApiModel):
     google: bool = False
     #: The Google Workspace domain Google sign-in is limited to, if any.
     google_domain: str | None = None
+    #: Whether anyone may create an account without an invite. When not, the
+    #: landing and sign-in pages don't offer it (an invite link still does).
+    signup: bool = True
 
 
 class LinkTicketOut(ApiModel):

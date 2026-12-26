@@ -91,7 +91,8 @@ async def test_expose_write_on_a_writable_connection_is_fine(
     assert saved["validation"]["errors"] == []
 
 
-@pytest.mark.parametrize("ref", ["not-a-uuid", str(uuid.uuid4())])
+# Named ids: a random one in the test's name differs in each `pytest -n` worker.
+@pytest.mark.parametrize("ref", ["not-a-uuid", str(uuid.uuid4())], ids=["malformed", "unknown"])
 async def test_a_connection_that_does_not_exist_is_an_error(
     client: AsyncClient, org_headers: dict[str, str], ref: str
 ) -> None:

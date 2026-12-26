@@ -327,6 +327,14 @@ async def reads_of(
         c.id: c.title
         for c in (await session.scalars(select(Conversation).where(Conversation.id.in_(ids))))
     }
+    # Who opened it, by the name people know them by; the address recorded
+    # at the time when they have none (or their account was erased).
+    actors = {r.actor_user_id for r in page.items} - {None}
+    names = {
+        u.id: u.name
+        for u in (await session.scalars(select(User).where(User.id.in_(actors))))
+        if u.name
+    }
     items = []
     for r in page.items:
         cid = _uuid(r.target_id)
@@ -336,7 +344,8 @@ async def reads_of(
                 conversation_id=cid,
                 conversation_title=titles.get(cid, "A conversation") if cid else "A conversation",
                 read_at=r.created_at,
-                reader=str(meta.get("reader_email") or r.actor_label or "An admin"),
+                reader=names.get(r.actor_user_id)
+                or str(meta.get("reader_email") or r.actor_label or "An admin"),
                 reader_role=str(meta.get("reader_role") or ""),
                 reason=str(meta.get("reason") or ""),
             )
@@ -356,11 +365,12 @@ def _uuid(value: str | None) -> uuid.UUID | None:
 
 @dataclass(frozen=True)
 class Use:
-    """One thing an assistant uses, in words, and whether an admin approves
-    each time it acts."""
+    """One thing an assistant uses, in words, and who agrees each time it
+    acts: one of its approvers, or the person asking."""
 
     label: str
     approval: bool = False
+    confirm: bool = False
 
 
 @dataclass(frozen=True)
@@ -399,7 +409,7 @@ async def _http_actions(
         if call.tier == "read":
             lookups.append(Use(call.title))
         else:
-            actions.append(Use(call.title, call.tier == "approver"))
+            actions.append(Use(call.title, call.tier == "approver", call.tier == "confirm"))
     called = {a.connection_id for a in http.actions}
     for entry in manifest.get("http_connections", []):
         hconn = await session.get(HttpConnection, _uuid(entry.get("id")))
@@ -451,7 +461,8 @@ async def about(session: AsyncSession, assistant: Assistant) -> About:
             if action.tier == "read":
                 lookups.append(Use(action.title))
             else:
-                actions.append(Use(action.title, action.tier == "approver"))
+                approver, confirm = action.tier == "approver", action.tier == "confirm"
+                actions.append(Use(action.title, approver, confirm))
 
     web = config.tools.web_search
     if web.enabled:

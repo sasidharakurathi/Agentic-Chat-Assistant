@@ -59,8 +59,32 @@ def test_the_5_5_models_are_offered_at_their_published_prices() -> None:
     assert price_per_mtok("sonnet") == price_per_mtok("claude-sonnet-5-5"), "an alias is priced"
 
 
+def test_haiku_5_5_is_offered_at_its_published_price() -> None:
+    assert "claude-haiku-5-5" in PINNED_MODELS
+    assert price_per_mtok("claude-haiku-5-5") == (0.10, 0.50)
+    assert fallback_for("claude-haiku-5-5") == "claude-sonnet-5-5"
+
+
+def test_only_a_model_that_thinks_by_default_is_told_not_to_on_small_calls() -> None:
+    off = {"thinking": {"type": "disabled"}}
+    assert models.without_thinking("haiku") == off
+    assert models.without_thinking("claude-haiku-5-5") == off
+    assert models.without_thinking("claude-haiku-4-5") == {}, "thinks only when asked"
+    # Opus 5.5 refuses `disabled` with a 400; Sonnet 5.5 doesn't accept it either.
+    assert models.without_thinking("opus") == {}
+    assert models.without_thinking("claude-sonnet-5-5") == {}
+
+
+def test_every_model_an_assistant_can_pin_has_a_price_and_a_fallback() -> None:
+    """A pinned id without a price row costs $0, so budgets never trip; one
+    without a fallback has nothing to retry a refusal on."""
+    for model in PINNED_MODELS:
+        assert model in models.PRICE_PER_MTOK, f"{model} has no price"
+        assert fallback_for(model) not in (None, model), f"{model} has no fallback"
+
+
 def test_each_alias_means_one_pinned_model() -> None:
-    assert resolve_model("haiku") == "claude-haiku-4-5"
+    assert resolve_model("haiku") == "claude-haiku-5-5"
     assert resolve_model("sonnet") == "claude-sonnet-5-5"
     assert resolve_model("opus") == "claude-opus-5-5"
     assert resolve_model("fable") == "claude-fable-5-1"
@@ -133,26 +157,29 @@ def test_a_fallback_is_found_for_an_alias() -> None:
 # ── thinking that can't be turned off ────────────────────────
 
 
-def test_opus_5_5_and_fable_5_1_always_think() -> None:
+def test_the_models_that_refuse_thinking_off_always_think() -> None:
     """`thinking: disabled` is a 400 on them, so a turn asks for adaptive
-    whatever the assistant's setting says."""
-    for model in ("opus", "claude-opus-5-5", "fable"):
+    whatever the assistant's setting says. "sonnet" is Sonnet 5.5, one of
+    them: picking Off made every turn of such an assistant fail."""
+    for model in ("opus", "claude-opus-5-5", "fable", "sonnet", "claude-sonnet-5-5"):
         assert always_thinks(model)
         config = _config(models={"main": {"model": model, "thinking": {"type": "disabled"}}})
         assert build_runtime_spec(config).thinking_adaptive is True, model
-    assert not always_thinks("sonnet")
+    assert not always_thinks("claude-sonnet-5")
+    assert not always_thinks("haiku")
 
 
 def test_a_model_that_can_stop_thinking_still_can() -> None:
-    config = _config(models={"main": {"model": "sonnet", "thinking": {"type": "disabled"}}})
-    assert build_runtime_spec(config).thinking_adaptive is False
+    for model in ("claude-sonnet-5", "haiku"):
+        config = _config(models={"main": {"model": model, "thinking": {"type": "disabled"}}})
+        assert build_runtime_spec(config).thinking_adaptive is False, model
 
 
 def test_a_subagent_on_an_always_thinking_model_turns_thinking_on() -> None:
     """A subagent runs under the turn's thinking setting."""
     config = _config(
         models={
-            "main": {"model": "sonnet", "thinking": {"type": "disabled"}},
+            "main": {"model": "claude-sonnet-5", "thinking": {"type": "disabled"}},
             "subagent": {"model": "opus"},
         },
         subagents={"retrieval": True},
@@ -306,3 +333,28 @@ def test_a_model_without_a_price_keeps_the_clis_figure() -> None:
     assert unknown.cost_usd == pytest.approx(0.0042)
     older_cli = _UsageLedger().settle(_result({}, 0.0042))
     assert older_cli.cost_usd == pytest.approx(0.0042), "no per-model usage reported"
+
+
+# ── long prompts (Haiku 5.5) ─────────────────────────────────
+
+
+def test_haiku_5_5_costs_five_times_as_much_for_a_prompt_over_100k_tokens() -> None:
+    assert price_per_mtok("haiku", prompt_tokens=100_000) == (0.10, 0.50)
+    assert price_per_mtok("haiku", prompt_tokens=100_001) == (0.50, 2.50)
+    assert price_per_mtok("claude-sonnet-5-5", prompt_tokens=900_000) == (2.0, 10.0)
+
+
+def test_a_turn_pays_the_long_prompt_price_for_the_requests_that_had_one() -> None:
+    """The CLI's totals are summed over a turn's requests, so they can't say
+    which one was long: each request's own usage does, as it arrives."""
+    from app.agent.driver import _UsageLedger
+
+    ledger = _UsageLedger()
+    ledger.observe("long", "claude-haiku-5-5", {"input_tokens": 120_000, "output_tokens": 1_000})
+    ledger.observe("short", "claude-haiku-5-5", {"input_tokens": 2_000, "output_tokens": 100})
+    used = {"claude-haiku-5-5": _used(122_000, 1_100)}
+    settled = ledger.settle(_result(used, 0))
+    whole = ledger.cost_usd + settled.cost_usd
+    long = 120_000 * 0.50 / 1e6 + 1_000 * 2.50 / 1e6
+    short = 2_000 * 0.10 / 1e6 + 100 * 0.50 / 1e6
+    assert whole == pytest.approx(long + short)

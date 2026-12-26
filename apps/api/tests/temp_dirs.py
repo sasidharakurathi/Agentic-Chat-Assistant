@@ -18,6 +18,12 @@ mutation check) is left alone. On POSIX nothing is locked and the exit
 cleanup already works, so there only folders older than `STALE_AFTER_S`
 (a crashed run) are swept.
 
+A run holds a file open in its folder from the moment it makes it
+(`IN_USE`) until `release()`. Before, the first open file was the test
+database, opened at the first test: a run started a moment later (the
+parallel workers of `pytest -n`, all starting at once) could find a fresh
+folder unlocked and delete it from under its owner.
+
 Set KEEP_TEST_FILES=1 to keep a run's folder, e.g. to look at a failure.
 """
 
@@ -28,9 +34,14 @@ import shutil
 import tempfile
 import time
 from pathlib import Path
+from typing import IO
 
 ROOT_NAME = "assistant-studio-tests"
 STALE_AFTER_S = 3 * 3600
+#: Held open while the run lasts: the folder's lock (see the module notes).
+IN_USE = ".in-use"
+
+_held: dict[Path, IO[bytes]] = {}
 
 
 def root(base: Path | None = None) -> Path:
@@ -59,9 +70,21 @@ def sweep(base: Path | None = None) -> int:
 
 
 def new_run_dir() -> Path:
+    """A folder for this run, locked until `release()`."""
     parent = root()
     parent.mkdir(exist_ok=True)
-    return Path(tempfile.mkdtemp(prefix="run-", dir=parent))
+    run = Path(tempfile.mkdtemp(prefix="run-", dir=parent))
+    _held[run] = (run / IN_USE).open("wb")
+    return run
+
+
+def release(run: Path | None = None) -> None:
+    """Let go of a run's lock (every run's, by default), so its folder can be
+    deleted."""
+    for held in [run] if run is not None else list(_held):
+        handle = _held.pop(held, None)
+        if handle is not None:
+            handle.close()
 
 
 if __name__ == "__main__":

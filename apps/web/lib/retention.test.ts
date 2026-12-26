@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { erasureWords, retentionWords } from "./retention";
+import { erasedNowWords, erasureWords, retentionWords } from "./retention";
 
 describe("keeping and erasing in words (Phase 8.10)", () => {
   it("says what the setting means, and warns below a year", () => {
@@ -28,6 +28,17 @@ describe("keeping and erasing in words (Phase 8.10)", () => {
     ).toBe("Erased pat@acme.example's data: 1 conversation, 2 memory notes");
     expect(erasureWords({ kind: "person", conversations: 0, memories: 0 })).toBe(
       "Erased a former member's data: 0 conversations",
+    );
+  });
+});
+
+describe("erasedNowWords", () => {
+  it("counts in the singular when there is one", () => {
+    expect(erasedNowWords({ conversations: 1, memories: 0, comments: 1 })).toBe(
+      "Erased: 1 conversation, 0 memory notes, 1 comment.",
+    );
+    expect(erasedNowWords({ conversations: 3, memories: 2, comments: 0, kept: 1 })).toBe(
+      "Erased: 3 conversations, 2 memory notes, 0 comments; 1 kept (held or answering).",
     );
   });
 });

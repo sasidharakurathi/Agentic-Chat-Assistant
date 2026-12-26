@@ -161,6 +161,8 @@ class Turn:
         self._t0 = time.perf_counter()
         #: Error codes already sent to the client this turn.
         self._error_codes: set[str] = set()
+        #: A tool ran since the answer's last words (see `_paragraph_break`).
+        self._tool_since_text = False
         #: Model calls observed so far (from per-call usage reports).
         self._model_calls = 0
         #: tool call id -> perf_counter at the call, for latency.
@@ -299,6 +301,9 @@ class Turn:
                     if event.code in self._error_codes:
                         continue
                     self._error_codes.add(event.code)
+                if sep := self._paragraph_break(event):
+                    self._absorb(sep)
+                    yield sep
                 self._absorb(event)
                 yield event
 
@@ -489,6 +494,21 @@ class Turn:
             f"({describe(signals)}); it was answered under the assistant's normal rules.",
         )
         return USER_NOTE.format(signals=describe(signals)) + "\n\n" + self._prompt
+
+    def _paragraph_break(self, ev: AgentEvent) -> TokenEvent | None:
+        """A break between the words before a tool call and the words after it. The
+        model writes them as two pieces with nothing between, so "I'll look that up."
+        and "Found it." read as "I'll look that up.Found it.", live and once saved."""
+        if isinstance(ev, ToolCallEvent) and not ev.parent_id:
+            self._tool_since_text = True
+            return None
+        if not isinstance(ev, TokenEvent) or ev.parent_id or not ev.text:
+            return None
+        after_tool, self._tool_since_text = self._tool_since_text, False
+        text = self.outcome.text
+        if after_tool and text and not text[-1].isspace() and not ev.text[0].isspace():
+            return TokenEvent(text="\n\n")
+        return None
 
     def _absorb(self, ev: AgentEvent) -> None:
         o = self.outcome

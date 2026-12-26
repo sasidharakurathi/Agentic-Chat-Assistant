@@ -77,6 +77,15 @@ def _citations(blocks: list[Any]) -> list[dict[str, Any]]:
     return sorted(out, key=lambda c: (c["marker"] is None, c["marker"] or 0))
 
 
+def _files(blocks: list[Any]) -> list[str]:
+    """The names of the files sent with a message (not their text)."""
+    return [
+        str(b.get("name") or "file")
+        for b in blocks
+        if isinstance(b, dict) and b.get("type") == "file"
+    ]
+
+
 def _tools(blocks: list[Any], *, shaped: bool) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for b in blocks:
@@ -149,6 +158,7 @@ async def build(
                     "created_at": m.created_at.isoformat(),
                     "citations": _citations(m.blocks),
                     "tools": _tools(m.blocks, shaped=shaped),
+                    "files": _files(m.blocks),
                 }
                 for m in messages
             ],
@@ -174,6 +184,8 @@ async def build(
             MessageRole.assistant: assistant.name,
         }.get(m.role, "Note")
         lines += ["---", "", f"**{who}**, {_when(m.created_at)}", "", m.content.strip(), ""]
+        if files := _files(m.blocks):
+            lines += [f"_Attached: {', '.join(files)}_", ""]
         # Tools in words, for everyone: what they returned is in the JSON.
         used = sorted({str(t.get("label", t["name"])) for t in _tools(m.blocks, shaped=shaped)})
         if used:

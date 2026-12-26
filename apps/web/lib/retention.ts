@@ -56,3 +56,16 @@ export function erasureDetailWords(details?: Record<string, number> | null): str
   );
   return parts.length ? `With them: ${parts.join(", ")}` : null;
 }
+
+/** What an erasure just did, as the owner reads it right after: "Erased: 1
+ *  conversation, 0 memory notes, 0 comments." */
+export function erasedNowWords(out: {
+  conversations: number;
+  memories: number;
+  comments: number;
+  kept?: number | null;
+}): string {
+  const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+  const kept = out.kept ? `; ${out.kept} kept (held or answering)` : "";
+  return `Erased: ${n(out.conversations, "conversation", "conversations")}, ${n(out.memories, "memory note", "memory notes")}, ${n(out.comments, "comment", "comments")}${kept}.`;
+}

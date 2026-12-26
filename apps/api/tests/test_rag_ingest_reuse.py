@@ -11,12 +11,14 @@ import hashlib
 import uuid
 
 import pytest
-from app.models.assistant import Assistant
+from app.models.assistant import Assistant, AssistantVersion, VersionStatus
 from app.models.rag import Chunk, DataSource, DataSourceStatus, DataSourceType, Document
 from app.models.usage import UsageEvent as UsageRow
 from app.models.usage import UsageKind
-from app.rag.contextualize import ContextResult
-from app.rag.ingest import document_id_for, ingest_data_source
+from app.rag.contextualize import ContextResult, NullContextualizer
+from app.rag.ingest import document_id_for, index_settings, ingest_data_source
+from app.schemas.assistant_config import AssistantConfig, RagConfig
+from app.services import manifest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.test_rag_ingest import assistant, pg  # noqa: F401 - fixtures
@@ -114,7 +116,8 @@ async def test_the_document_records_its_type_and_checksum(
     assert document is not None
     assert document.mime == "text/plain"
     assert document.checksum == hashlib.sha256(LONG_TEXT.encode()).hexdigest()
-    assert document.id == document_id_for(source.id, document.checksum)
+    assert document.index_settings == index_settings(RagConfig())
+    assert document.id == document_id_for(source.id, document.checksum, document.index_settings)
 
 
 async def test_reindexing_unchanged_content_keeps_ids_and_pays_nothing(
@@ -145,6 +148,199 @@ async def test_reindexing_unchanged_content_keeps_ids_and_pays_nothing(
     assert report["reused_context"] == len(second)
     assert report["embedded"] == 0
     assert report["cost_usd"] == 0
+
+
+async def test_new_chunk_settings_leave_the_approved_copy_as_it_was(
+    pg: AsyncSession,  # noqa: F811
+    assistant: Assistant,  # noqa: F811
+    embedder: _CountingEmbedder,
+) -> None:
+    """Regression: unchanged content, reindexed after the draft's chunk size
+    changed, used to be re-cut in place under the live version (6 approved
+    chunks became 36, the same document id, and no drift). Now the approved
+    copy stays as it was and the draft gets a copy of its own."""
+    aid, sid = assistant.id, (await _text_source(pg, assistant)).id
+    await ingest_data_source(pg, sid)
+    approved = await pg.scalar(select(Document.id).where(Document.data_source_id == sid))
+    assert approved is not None
+    approved_chunks = [c.id for c in await _chunks(pg, await pg.get(DataSource, sid))]
+
+    cfg = AssistantConfig.model_validate({"rag": {"enabled": True}})
+    owner = await pg.get(Assistant, aid)
+    assert owner is not None
+    v1 = AssistantVersion(
+        assistant_id=aid,
+        org_id=owner.org_id,
+        version_number=1,
+        graph={},
+        config=cfg.model_dump(mode="json"),
+        status=VersionStatus.approved,
+    )
+    pg.add(v1)
+    await pg.flush()
+    await manifest.record(pg, v1, cfg)
+    owner.current_version_id = v1.id
+    draft = cfg.model_copy(deep=True)
+    draft.rag.chunking.max_tokens = 200
+    owner.draft_config = draft.model_dump(mode="json")
+    await pg.commit()
+    v1_id = v1.id
+
+    await ingest_data_source(pg, sid)
+    pg.expire_all()
+    kept = await pg.get(Document, approved)
+    assert kept is not None and kept.superseded_at is not None, "kept beside the new copy"
+    still = list(await pg.scalars(select(Chunk.id).where(Chunk.document_id == approved)))
+    assert sorted(still) == sorted(approved_chunks), "the approved chunks, untouched"
+    current = await pg.scalar(
+        select(Document.id).where(Document.data_source_id == sid, Document.superseded_at.is_(None))
+    )
+    assert current is not None and current != approved
+    recut = list(await pg.scalars(select(Chunk.id).where(Chunk.document_id == current)))
+    assert len(recut) > len(approved_chunks), "the draft's copy is cut smaller"
+    version = await pg.get(AssistantVersion, v1_id)
+    assert version is not None and version.manifest is not None
+    assert await manifest.check(pg, aid, version.manifest) == []
+
+
+async def _approve_as_is(pg: AsyncSession, aid: uuid.UUID) -> uuid.UUID:  # noqa: F811
+    """v1, approved on the knowledge as it is now, and live."""
+    owner = await pg.get(Assistant, aid)
+    assert owner is not None
+    cfg = AssistantConfig.model_validate(owner.draft_config)
+    version = AssistantVersion(
+        assistant_id=aid,
+        org_id=owner.org_id,
+        version_number=1,
+        graph={},
+        config=cfg.model_dump(mode="json"),
+        status=VersionStatus.approved,
+    )
+    pg.add(version)
+    await pg.flush()
+    await manifest.record(pg, version, cfg)
+    owner.current_version_id = version.id
+    await pg.commit()
+    return version.id
+
+
+async def _set_draft(pg: AsyncSession, aid: uuid.UUID, **rag: object) -> None:  # noqa: F811
+    owner = await pg.get(Assistant, aid)
+    assert owner is not None
+    owner.draft_config = AssistantConfig.model_validate(
+        {"rag": {"enabled": True, **rag}}
+    ).model_dump(mode="json")
+    await pg.commit()
+
+
+async def _rows(pg: AsyncSession, document_id: uuid.UUID) -> list[tuple[uuid.UUID, str | None]]:  # noqa: F811
+    pg.expire_all()
+    rows = await pg.execute(
+        select(Chunk.id, Chunk.context_prefix)
+        .where(Chunk.document_id == document_id)
+        .order_by(Chunk.ordinal)
+    )
+    return [(i, p) for i, p in rows.all()]
+
+
+async def test_a_kept_copy_is_used_as_it_is_when_its_settings_come_back(
+    pg: AsyncSession,  # noqa: F811
+    assistant: Assistant,  # noqa: F811
+    embedder: _CountingEmbedder,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Notes on, approved; notes off, reindexed; notes on again. The copy v1
+    uses is current again exactly as approved: not re-noted (a paid call
+    whose text can differ), not re-embedded, the same ids. A rebuild used
+    to take another copy's empty notes for the same chunk text."""
+    ctx = _FakeContextualizer()
+    monkeypatch.setattr(
+        "app.rag.ingest.get_contextualizer",
+        lambda on: ctx if on else NullContextualizer(),
+    )
+    aid, sid = assistant.id, (await _text_source(pg, assistant)).id
+    await _set_draft(pg, aid, contextual_retrieval=True)
+    await ingest_data_source(pg, sid)
+    approved = await pg.scalar(select(Document.id).where(Document.data_source_id == sid))
+    assert approved is not None
+    as_approved = await _rows(pg, approved)
+    assert all(p and p.startswith("ctx ") for _, p in as_approved)
+    await _approve_as_is(pg, aid)
+
+    # The server can't write notes for now (offline, or no key): a plain
+    # reindex leaves the approved copy's notes alone rather than strip them.
+    monkeypatch.setattr("app.rag.ingest.get_contextualizer", lambda _on: NullContextualizer())
+    await ingest_data_source(pg, sid)
+    assert await _rows(pg, approved) == as_approved, "notes not stripped"
+    monkeypatch.setattr(
+        "app.rag.ingest.get_contextualizer",
+        lambda on: ctx if on else NullContextualizer(),
+    )
+
+    await _set_draft(pg, aid, contextual_retrieval=False)
+    await ingest_data_source(pg, sid)
+    embedded_before = len(embedder.texts)
+    await _set_draft(pg, aid, contextual_retrieval=True)
+    await ingest_data_source(pg, sid)
+
+    assert len(ctx.calls) == 1, "no note written again"
+    assert len(embedder.texts) == embedded_before, "nothing embedded again"
+    assert await _rows(pg, approved) == as_approved, "the approved copy, as it was"
+    current = list(
+        await pg.scalars(
+            select(Document.id).where(
+                Document.data_source_id == sid, Document.superseded_at.is_(None)
+            )
+        )
+    )
+    assert current == [approved], "current again; the copy nobody approved is gone"
+    source = await pg.get(DataSource, sid)
+    assert source is not None and source.status is DataSourceStatus.ready
+    report = source.ingest_report or {}
+    assert report["chunks"] == report["reused_embeddings"] == len(as_approved)
+    assert report["reused_context"] == len(as_approved) and report["cost_usd"] == 0
+
+
+async def test_a_document_indexed_before_settings_were_recorded_is_adopted(
+    pg: AsyncSession,  # noqa: F811
+    assistant: Assistant,  # noqa: F811
+    embedder: _CountingEmbedder,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Indexed before this change (no settings on it), approved, reindexed
+    as it is: the same document and chunk ids, not a new copy. A new copy
+    would show the admin "new content" and break chunk-id eval labels."""
+    aid, sid = assistant.id, (await _text_source(pg, assistant)).id
+    await _set_draft(pg, aid)
+    # Indexed as before: the id of source and content only, no settings.
+    monkeypatch.setattr(
+        "app.rag.ingest.document_id_for",
+        lambda source_id, checksum=None, settings=None: document_id_for(source_id, checksum),
+    )
+    await ingest_data_source(pg, sid)
+    monkeypatch.setattr("app.rag.ingest.document_id_for", document_id_for)
+    legacy = await pg.scalar(select(Document).where(Document.data_source_id == sid))
+    assert legacy is not None and legacy.id == document_id_for(sid, legacy.checksum)
+    legacy.index_settings = None
+    await pg.commit()
+    legacy_id = legacy.id
+    chunk_ids = [i for i, _ in await _rows(pg, legacy_id)]
+    await _approve_as_is(pg, aid)
+
+    await ingest_data_source(pg, sid)
+    documents = list(await pg.scalars(select(Document).where(Document.data_source_id == sid)))
+    assert [d.id for d in documents] == [legacy_id], "one copy, the same one"
+    assert documents[0].index_settings == index_settings(RagConfig(enabled=True)), "now recorded"
+    assert [i for i, _ in await _rows(pg, legacy_id)] == chunk_ids
+
+    # Cut differently, it isn't adopted: a copy of its own, the old one kept.
+    await _set_draft(pg, aid, chunking={"max_tokens": 200})
+    await ingest_data_source(pg, sid)
+    current = await pg.scalar(
+        select(Document.id).where(Document.data_source_id == sid, Document.superseded_at.is_(None))
+    )
+    assert current is not None and current != legacy_id
+    assert [i for i, _ in await _rows(pg, legacy_id)] == chunk_ids, "kept as approved"
 
 
 async def test_an_edit_re_embeds_only_what_changed(
@@ -292,3 +488,114 @@ async def test_a_timed_out_ingest_does_not_stay_processing(
     await pg.refresh(fresh)
     assert fresh.status == DataSourceStatus.error
     assert fresh.error == STOPPED
+
+
+async def test_two_ingests_of_one_source_leave_one_current_copy(
+    pg: AsyncSession,  # noqa: F811
+    assistant: Assistant,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A reindex clicked while one runs: both found the same current copy,
+    superseded it, and wrote their own, so two copies were current and both
+    were searched. Now the second waits for the first, then replaces it."""
+    import asyncio
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from tests.test_rag_ingest import POSTGRES_URL
+
+    class _SlowFirst(_CountingEmbedder):
+        async def embed_documents(self, texts: list[str]) -> list[list[float]]:
+            if any("first edit" in t for t in texts):
+                await asyncio.sleep(1.0)  # the first job is still writing
+            return await super().embed_documents(texts)
+
+    monkeypatch.setattr("app.rag.ingest.get_embedder", _SlowFirst)
+    monkeypatch.setattr("app.rag.ingest.get_contextualizer", lambda _on: NullContextualizer())
+    source = await _text_source(pg, assistant, "Refunds take 30 days. The first edit.")
+    source_id = source.id
+
+    engine = create_async_engine(POSTGRES_URL)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+
+        async def ingest_as(text: str, after: float) -> None:
+            await asyncio.sleep(after)
+            async with sessions() as s:
+                row = await s.get(DataSource, source_id)
+                assert row is not None
+                row.config = {"text": text}
+                await s.commit()
+                await ingest_data_source(s, source_id)
+
+        await asyncio.gather(
+            ingest_as("Refunds take 30 days. The first edit.", 0),
+            ingest_as("Refunds take 45 days. The second edit.", 0.3),
+        )
+    finally:
+        await engine.dispose()
+
+    current = list(
+        await pg.scalars(
+            select(Document).where(
+                Document.data_source_id == source_id, Document.superseded_at.is_(None)
+            )
+        )
+    )
+    assert len(current) == 1, "one current copy"
+    newest = hashlib.sha256(b"Refunds take 45 days. The second edit.").hexdigest()
+    assert current[0].checksum == newest, "the later edit's"
+
+
+async def test_the_contradiction_check_pairs_passages_with_other_sources_only(
+    pg: AsyncSession,  # noqa: F811
+    assistant: Assistant,  # noqa: F811
+) -> None:
+    """Close passages of the assistant's other sources, current copies only:
+    never its own passages, and never a copy kept only for an old version."""
+    from datetime import UTC, datetime
+
+    from app.rag import conflicts
+
+    def vec(lead: float) -> list[float]:
+        return [lead] + [0.01] * 1023
+
+    async def source_with(
+        name: str, text: str, lead: float, superseded: bool = False
+    ) -> DataSource:
+        source = DataSource(
+            assistant_id=assistant.id, org_id=assistant.org_id, type=DataSourceType.text, name=name
+        )
+        pg.add(source)
+        await pg.flush()
+        doc = Document(
+            data_source_id=source.id,
+            assistant_id=assistant.id,
+            org_id=assistant.org_id,
+            title=name,
+            superseded_at=datetime.now(UTC) if superseded else None,
+        )
+        pg.add(doc)
+        await pg.flush()
+        pg.add(
+            Chunk(
+                document_id=doc.id,
+                assistant_id=assistant.id,
+                org_id=assistant.org_id,
+                ordinal=0,
+                content=text,
+                chunk_metadata={},
+                embedding=vec(lead),
+            )
+        )
+        await pg.flush()
+        return source
+
+    policy = await source_with("Refund policy", "Refunds take 30 days.", 1.0)
+    await source_with("FAQ", "Refunds take 45 days.", 0.99)
+    await source_with("Old FAQ", "Refunds take 60 days.", 0.995, superseded=True)
+    await pg.commit()
+
+    pairs = await conflicts._pairs(pg, policy)
+    assert [(c.content, h.content, o.name) for c, h, o in pairs] == [
+        ("Refunds take 30 days.", "Refunds take 45 days.", "FAQ")
+    ]

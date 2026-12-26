@@ -22,7 +22,7 @@ from typing import Any
 
 from anthropic import AsyncAnthropic
 
-from app.agent.models import price_per_mtok, resolve_model
+from app.agent.models import price_per_mtok, resolve_model, without_thinking
 from app.config import settings
 
 #: Retries the SDK makes itself (connection errors, 408/409/429/5xx).
@@ -52,10 +52,14 @@ def client(timeout_s: float = 60.0) -> AsyncAnthropic:
 
 
 def cost_usd(model: str, usage: Any) -> float:
-    """What a response cost, from its `usage` and `PRICE_PER_MTOK`."""
+    """What a response cost, from its `usage` and `PRICE_PER_MTOK`, at the
+    price for its prompt's length (Haiku 5.5 costs more over 100k tokens)."""
     tokens_in = int(getattr(usage, "input_tokens", 0) or 0)
     tokens_out = int(getattr(usage, "output_tokens", 0) or 0)
-    rate_in, rate_out = price_per_mtok(model)
+    cached = int(getattr(usage, "cache_read_input_tokens", 0) or 0) + int(
+        getattr(usage, "cache_creation_input_tokens", 0) or 0
+    )
+    rate_in, rate_out = price_per_mtok(model, tokens_in + cached)
     return round(rate_in * tokens_in / 1e6 + rate_out * tokens_out / 1e6, 6)
 
 
@@ -84,6 +88,7 @@ async def complete(
             model=model,
             max_tokens=max_tokens,
             messages=[{"role": "user", "content": prompt}],
+            **without_thinking(model),
         )
     if response.stop_reason == "refusal":
         raise Refused(model)

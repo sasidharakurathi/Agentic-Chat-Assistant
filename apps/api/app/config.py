@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     #: Where Google sends the browser back. Empty: APP_BASE_URL plus
     #: /api/v1/auth/google/callback (the proxy's one origin).
     google_redirect_uri: str = ""
+    #: Google Drive knowledge (`rag/gdrive.py`): the JSON key of a Google
+    #: service account, as a file (a mounted secret), or its content on one
+    #: line (`jq -c . key.json`), which wins. Builders share a file or folder
+    #: with its email address, as a Viewer. Both empty: off.
+    google_drive_credentials_file: str = ""
+    google_drive_credentials_json: str = ""
     #: The owner and admins act as admins only in a session that passed a
     #: second factor (Phase 8.4): an authenticator code, or a Google sign-in
     #: limited to GOOGLE_ALLOWED_DOMAIN. Without one they act as builders
@@ -139,6 +145,11 @@ class Settings(BaseSettings):
     # ── Providers ────────────────────────────────────────────
     anthropic_api_key: str = ""
     voyage_api_key: str = ""
+    #: Requests to one provider host (Voyage) in flight at once, per process.
+    #: The worker runs ten jobs at a time: ten sources uploaded together each
+    #: called Voyage at once, and on an account without a payment method
+    #: (3 requests a minute) most of them ended in "error".
+    provider_max_in_flight: int = Field(default=4, ge=1, le=64)
     #: Offline mode: local embedder/reranker, and no web search (plan §10).
     rag_offline: bool = False
     #: How many candidates the vector index keeps while it searches
@@ -157,6 +168,9 @@ class Settings(BaseSettings):
     ingest_context_budget_usd: float = 1.0
     #: How long one ingestion job may run before the worker stops it.
     ingest_job_timeout_s: int = 3600
+    #: After a source is indexed, compare it with the assistant's other
+    #: sources for contradicting facts (`rag.conflicts`; one Haiku call).
+    conflict_check: bool = True
     #: The only folder SQLite database connections may open files from
     #: (task 6.3). A SQLite connection is a file on this server that the
     #: API opens, so without a folder to confine it to, any builder could
@@ -196,6 +210,10 @@ class Settings(BaseSettings):
     #: runs once by its job id); `inline` runs it in the API process, as
     #: development and the tests do. Unset: `queue` in production.
     action_executor: Literal["queue", "inline"] | None = None
+    #: When a request in a conversation ends (done, failed or declined),
+    #: the assistant carries on by itself: a turn reads the outcome and
+    #: finishes the task, without the person having to write again.
+    request_follow_up: bool = True
     #: How old a cached database schema may get before the agent's next
     #: introspection refreshes it (plan 6.2: "auto-refresh TTL configurable").
     schema_cache_ttl_s: int = 86_400

@@ -16,6 +16,14 @@ class AttachmentOut(ORMModel):
     content_type: str
     bytes: int
     created_at: datetime
+    #: "image" or "file".
+    kind: str = "image"
+    #: A file's name; none for a screenshot.
+    filename: str | None = None
+    #: A file's text was longer than is read, and was cut.
+    text_cut: bool = False
+    #: A password or key in the file was masked before the model saw it.
+    secret_hidden: bool = False
 
 
 __all__ = ["AttachmentOut"]

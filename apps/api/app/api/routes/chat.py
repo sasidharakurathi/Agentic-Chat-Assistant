@@ -140,7 +140,9 @@ async def about_chat_assistant(ctx: ChatAssistantCtx, session: SessionDep) -> As
         approved_by=card.approved_by,
         knowledge=card.knowledge,
         lookups=[UseOut(label=u.label, approval=u.approval) for u in card.lookups],
-        actions=[UseOut(label=u.label, approval=u.approval) for u in card.actions],
+        actions=[
+            UseOut(label=u.label, approval=u.approval, confirm=u.confirm) for u in card.actions
+        ],
         memory_tool=card.memory_tool,
         keeps_history=card.keeps_history,
         leaves=[ProcessorOut(name=p.name, what=p.what) for p in card.leaves],
@@ -270,6 +272,7 @@ async def list_my_conversations(
                 title=c.title,
                 created_at=c.created_at,
                 last_message_at=c.last_message_at,
+                schedule_id=c.schedule_id,
             )
             for c in rows.items
         ],

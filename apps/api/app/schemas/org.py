@@ -56,6 +56,10 @@ class OrgSettingsOut(ApiModel):
     internal_destinations: list[DestinationOut] = Field(default_factory=list)
     #: Phase 9.7: what previews and eval runs may spend a month; null: no cap.
     builder_monthly_usd: float | None = None
+    #: Spot checks: the share of live answers the judge grades (0: off), and
+    #: what that may spend a month.
+    spot_check_percent: float = 0
+    spot_check_monthly_usd: float = 5.0
     #: The server's mode, set by its operator: `single` is one company org.
     org_mode: Literal["single", "multi"]
     #: Whether the caller may change them: the owner.
@@ -83,6 +87,9 @@ class OrgSettingsUpdate(BaseModel):
     #: Phase 9.7: previews' and eval runs' monthly cap in USD. Sent as null,
     #: it removes the cap (the route keeps an explicit null).
     builder_monthly_usd: float | None = Field(default=None, ge=0.01, le=10_000_000)
+    #: Spot checks of live answers: a percent (0 turns them off), and a cap.
+    spot_check_percent: float | None = Field(default=None, ge=0, le=100)
+    spot_check_monthly_usd: float | None = Field(default=None, ge=0, le=100_000)
 
 
 class MemberOut(ApiModel):

@@ -68,6 +68,10 @@ BODIES: dict[tuple[str, str], dict[str, Any]] = {
         "expected": {},
     },
     ("PUT", "/api/v1/eval-suites/{suite_id}/cases/{case_id}"): {"input": "rewritten"},
+    ("POST", "/api/v1/knowledge-requests/{request_id}:answer"): {"text": "Finance does."},
+    ("PATCH", "/api/v1/library/{library_item_id}"): {"name": "Renamed"},
+    ("PUT", "/api/v1/library/{library_item_id}/access"): {"everyone": True, "group_ids": []},
+    ("POST", "/api/v1/knowledge-requests/{request_id}:decline"): {"reason": "Not mine."},
     ("PATCH", "/api/v1/orgs/{org_id}/members/{user_id}"): {"role": "admin"},
     # Phase 8.5 to 8.10: well-formed, so what is tested is whose they are.
     ("POST", "/api/v1/orgs/{org_id}/groups/{group_id}/members"): {
@@ -147,6 +151,28 @@ async def _world(client: AsyncClient, email: str, tmp: Path) -> World:
     )
     eval_run = await made("POST", f"/eval-suites/{suite['id']}/runs", json={})
     await runner.run(uuid.UUID(eval_run["id"]))
+    # A library item of the victim's organisation.
+    shelved = await made(
+        "POST", "/library", json={"type": "text", "name": "Holidays", "text": "Diwali: 8 November."}
+    )
+    # A schedule of the victim's own.
+    scheduled = await made(
+        "POST",
+        f"/assistants/{aid}/schedules",
+        json={
+            "name": "Daily",
+            "prompt": "Anything new?",
+            "cadence": "daily",
+            "at": "09:00",
+            "timezone": "Asia/Kolkata",
+        },
+    )
+    # A question the victim put to themselves: theirs to answer.
+    asked = await made(
+        "POST",
+        f"/assistants/{aid}/knowledge-requests",
+        json={"question": "Who approves refunds?", "asked_user_id": actor.user_id},
+    )
 
     async with get_sessionmaker()() as s:
         server = McpServer(
@@ -232,6 +258,9 @@ async def _world(client: AsyncClient, email: str, tmp: Path) -> World:
             # A turn of the victim's conversation, still readable (QOS-01).
             "turn_id": turn_id,
             "delegation_id": delegation_id,
+            "request_id": asked["id"],
+            "schedule_id": scheduled["id"],
+            "library_item_id": shelved["id"],
         },
     )
 
@@ -283,6 +312,9 @@ def test_every_path_parameter_is_one_this_walk_knows() -> None:
         "user_id",
         "turn_id",
         "delegation_id",
+        "request_id",
+        "schedule_id",
+        "library_item_id",
     } | NOT_OWNED
     seen = {p for _, _, params in _routes() for p in params}
     assert seen <= known, f"new path parameters: {sorted(seen - known)}"

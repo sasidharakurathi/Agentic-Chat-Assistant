@@ -16,6 +16,9 @@ export type ToolCallView = {
   /** How long the call took, when known: saved calls carry it, live ones
    *  are timed in the browser from call to result. */
   duration_ms?: number | null;
+  /** Its input and result were left out for this person (an employee,
+   *  Phase 8.1): they're the builders', not empty. */
+  withheld?: boolean;
 };
 
 const PERMISSION_TEXT: Record<string, string> = {
@@ -27,6 +30,8 @@ const PERMISSION_TEXT: Record<string, string> = {
   refused: "Not allowed by this assistant's rules",
   // Phase 9.1: stored as a request, decided and run afterwards.
   queued: "Saved as a request: it runs once someone decides",
+  // After a request in the same turn: the turn waits for it instead.
+  held: "Not run: waiting for the request first",
   unattended: "Declined: nobody to ask in a test run",
 };
 

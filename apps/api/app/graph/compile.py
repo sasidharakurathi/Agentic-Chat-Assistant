@@ -257,6 +257,7 @@ def compile_graph(graph: Graph) -> AssistantConfig:
         approval_policy=agent_node.data.approval_policy.model_copy(deep=True),
         router=RouterConfig(enabled=bool(router_nodes)),
         handoff=agent_node.data.handoff.model_copy(deep=True),
+        playbooks=[p.model_copy() for p in agent_node.data.playbooks],
     )
 
 

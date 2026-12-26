@@ -87,8 +87,10 @@ class AccessReadOut(ApiModel):
 
 class UseOut(ApiModel):
     label: str
-    #: An admin approves each time.
+    #: One of the assistant's approvers decides each time.
     approval: bool = False
+    #: The person asking confirms each time.
+    confirm: bool = False
 
 
 class AssistantAboutOut(ApiModel):

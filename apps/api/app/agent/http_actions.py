@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlencode, urlsplit
 
 from app.agent.actions import (
+    ASKER_NOTE,
     BOUND_SLOTS,
     ActionInputError,
     Asker,
@@ -303,6 +304,8 @@ def build_http_action_tools(
 
 def _description(action: HttpAction) -> str:
     text = action.title + (f". {action.description}" if action.description else "")
+    if BOUND_SLOTS & set(SLOT.findall(action.path)):
+        text += ASKER_NOTE
     if action.tier == "confirm":
         text += " The person asking confirms it on a card before it is sent."
     elif action.tier == "approver":

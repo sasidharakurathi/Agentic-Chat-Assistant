@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { BrandLockup } from "@/components/brand-mark";
 import { DesktopOnlyNote } from "@/components/desktop-only";
+import { AccountActions, HeaderAccountLinks } from "@/components/landing/AccountActions";
 import { Countdown } from "@/components/landing/Countdown";
 import { Reveal } from "@/components/landing/Reveal";
 import { RouteHero } from "@/components/landing/RouteHero";
@@ -95,15 +96,7 @@ function Header() {
         </Link>
         {/* Sign in on a phone too (Phase 8.6): Chat works there. */}
         <nav aria-label="Account" className="flex items-center gap-2">
-          <Link href="/login" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-            Sign in
-          </Link>
-          <Link
-            href="/register"
-            className={cn(buttonVariants({ size: "sm" }), "hidden sm:inline-flex")}
-          >
-            Create an account
-          </Link>
+          <HeaderAccountLinks />
         </nav>
       </Column>
     </header>
@@ -130,14 +123,7 @@ function Hero() {
               changes anything.
             </p>
             <DesktopOnlyNote className="mt-7 md:hidden" />
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/register" className={buttonVariants({ size: "lg" })}>
-                Create an account
-              </Link>
-              <Link href="/login" className={buttonVariants({ variant: "outline", size: "lg" })}>
-                Sign in
-              </Link>
-            </div>
+            <AccountActions className="mt-7" />
           </div>
         </div>
         <div className="mt-14 sm:mt-16">
@@ -587,19 +573,13 @@ function Closing() {
                 Start from a sample
               </h2>
               <p className="rv rv-d1 text-muted-foreground text-reading mt-3 max-w-[56ch]">
-                Three finished assistants, each with its own test questions: a store support desk, a
-                team notebook and a research desk. Open one on the canvas and change anything.
+                Eight finished assistants, each with its own test questions: an IT helpdesk, HR
+                policies, compliance guidance, a store support desk and more. Open one on the canvas
+                and change anything.
               </p>
             </div>
             <DesktopOnlyNote className="rv rv-d2 md:hidden" />
-            <div className="rv rv-d2 flex flex-wrap gap-3">
-              <Link href="/register" className={buttonVariants({ size: "lg" })}>
-                Create an account
-              </Link>
-              <Link href="/login" className={buttonVariants({ variant: "outline", size: "lg" })}>
-                Sign in
-              </Link>
-            </div>
+            <AccountActions className="rv rv-d2" />
           </div>
           {/* The main line runs out to a terminus. */}
           <div aria-hidden className="mt-14 flex items-center" style={t(0.3)}>

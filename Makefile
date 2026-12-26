@@ -44,8 +44,9 @@ migrate: ## Apply DB migrations
 seed: ## Seed a demo org + admin user
 	cd apps/api && ../../$(PY) -m scripts.seed
 
-test: ## Run API tests
-	$(PY) -m pytest apps/api -q
+test: ## Run API tests (unit tests in parallel, then integration)
+	$(PY) -m pytest apps/api -q -m "not integration" -n auto
+	$(PY) -m pytest apps/api -q -m integration
 
 lint: ## Lint API + web
 	$(PY) -m ruff check apps/api

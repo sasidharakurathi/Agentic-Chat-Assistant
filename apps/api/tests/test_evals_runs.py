@@ -716,8 +716,56 @@ async def test_labelled_cases_get_retrieval_scores_when_there_is_a_knowledge_bas
         "recall": 1.0,
         "mrr": 0.5,
         "ndcg": 0.63,
+        "all_required": None,
         "missed": 0,
     }
+
+
+async def test_a_failed_retrieval_score_does_not_stop_the_run(
+    client: AsyncClient,
+    org_headers: dict[str, str],
+    queued: list[uuid.UUID],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A 429 from the embedder while scoring case 1 rolled the session back, which
+    # expired case 2 as loaded for the loop; reading it then stopped the whole run
+    # ("MissingGreenlet"). Each case is loaded afresh now.
+    calls: list[str] = []
+
+    async def flaky(_session: Any, *, question: str, **_kw: Any) -> dict[str, Any]:
+        calls.append(question)
+        if len(calls) == 1:
+            raise RuntimeError("429 Too Many Requests")
+        return {
+            "level": "source",
+            "k": 8,
+            "recall": 1.0,
+            "reciprocal_rank": 1.0,
+            "ndcg": 1.0,
+            "hit": True,
+        }
+
+    monkeypatch.setattr(runner, "score_retrieval", flaky)
+    aid = await _assistant(client, org_headers)
+    cfg = (await client.get(f"{API}/assistants/{aid}", headers=org_headers)).json()["draft_config"]
+    cfg["rag"]["enabled"] = True
+    r = await client.put(f"{API}/assistants/{aid}/draft-config", json=cfg, headers=org_headers)
+    assert r.status_code == 200, r.text
+    labels = {"relevant_sources": ["Refund policy"]}
+    sid = await _suite(
+        client,
+        org_headers,
+        aid,
+        [{"input": "first", "labels": labels}, {"input": "second", "labels": labels}],
+    )
+    run = await _finished(client, org_headers, await _start(client, org_headers, sid))
+    assert run["status"] == "done", run.get("error")
+    assert len(run["results"]) == 2
+    assert (
+        run["results"][0]["scores"]["retrieval"]["error"]
+        == "Retrieval couldn't be scored (RuntimeError)."
+    )
+    assert run["results"][1]["scores"]["retrieval"]["recall"] == 1.0
 
 
 async def test_source_labels_resolve_by_name_or_id_and_report_what_matched_nothing(

@@ -69,6 +69,8 @@ _READ_ONLY_CAPS = {
     _qual("sql_introspect"),
     _qual("mongo_find"),
     _qual("mongo_aggregate"),
+    # A playbook's steps: text the approved version already holds.
+    _qual("read_playbook"),
 }
 
 #: Tools that write, but only to the conversation owner's own notes for this
@@ -94,6 +96,14 @@ _NO_ACTION_BUILTINS = {
 
 #: How much of an HTTP request body the approval card shows.
 _BODY_PREVIEW = 2_000
+
+#: What the model is told of a call made after a request was saved in the
+#: same turn: the turn waits for the request, so nothing else runs in it.
+HELD = (
+    "Not run: a request in this turn is waiting for a decision, so this turn stops "
+    "here. Call no more tools. Reply only in one short sentence that you'll wait for "
+    "the request to be decided, then carry on. You'll be told the outcome then."
+)
 
 
 @dataclass(frozen=True)
@@ -426,9 +436,18 @@ def build_can_use_tool(
     permissions: dict[str, str] | None = None,
     action_tiers: dict[str, str] | None = None,
 ) -> CanUseTool:
+    # One callback per turn. Once a request is saved, the turn waits for it:
+    # nothing else runs, so the model stops and says it will carry on, rather
+    # than answering around what it hasn't been allowed to do yet.
+    waiting = False
+
     async def decide(  # noqa: PLR0911 - one return per outcome
         tool_name: str, tool_input: dict[str, Any], ctx: ToolPermissionContext
     ) -> tuple[PermissionResultAllow | PermissionResultDeny, str]:
+        nonlocal waiting
+        if waiting:
+            log.info("tool_held", tool=tool_name)
+            return PermissionResultDeny(message=HELD, interrupt=False), "held"
         mode, risk = classify(
             tool_name, tool_input, policy, databases, http, read_only_mcp, mcp_modes, action_tiers
         )
@@ -476,6 +495,7 @@ def build_can_use_tool(
             # Not run now, and not refused either: the model is told it is
             # waiting, says so, and the turn ends (no wait inside a turn).
             log.info("tool_queued", tool=tool_name, risk=risk)
+            waiting = True
             return PermissionResultDeny(message=outcome.message, interrupt=False), "queued"
         if outcome.decision == "refused":
             log.info("tool_request_refused", tool=tool_name)
@@ -506,6 +526,7 @@ def build_can_use_tool(
 
 
 __all__ = [
+    "HELD",
     "ApprovalRequest",
     "CanUseTool",
     "CredentialCheck",

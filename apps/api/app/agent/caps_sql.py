@@ -142,6 +142,13 @@ async def _current_schema(assistant_id: uuid.UUID, connection_id: uuid.UUID) -> 
             return cached
 
 
+#: What the model is told of a connection scoped to the asker (Phase 9.3).
+SCOPED = (
+    "scoped to the person asking: the database returns only their own rows, so every row "
+    "a query returns is theirs"
+)
+
+
 def build_sql_tools(
     assistant_id: uuid.UUID, databases: list[DatabaseRef], asker: Asker | None = None
 ) -> list[CapabilityTool]:
@@ -162,9 +169,10 @@ def build_sql_tools(
         for c in usable:
             perms = _effective_permissions(c, refs[str(c.id)])
             mode = "read/write" if perms.write else "read-only"
+            scope = f", {SCOPED}" if perms.scope_to_asker else ""
             lines.append(
                 f"- {c.name} (connection_id={c.id}, engine={c.engine.value}, "
-                f"database={c.database}, {mode}, status={c.status.value})"
+                f"database={c.database}, {mode}{scope}, status={c.status.value})"
             )
         return _text("\n".join(lines))
 
@@ -232,6 +240,10 @@ def build_sql_tools(
             )
         except DbError as exc:
             return _err(f"error: {exc}")
+        if perms.scope_to_asker:
+            # Said with the rows: without it the model, which can't see who
+            # is asking, doubts they are the asker's and won't answer.
+            return _text(f"{_render(result, guarded)}\n\n({SCOPED.capitalize()}.)")
         return _text(_render(result, guarded))
 
     tools = [

@@ -153,10 +153,12 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
 
 /** "admin" → "an admin": roles in words, never the raw value. */
 function roleWords(role: string): string {
+  // The roles as the rest of the app names them (lib/roles.ts).
   const words: Record<string, string> = {
-    owner: "an owner",
-    admin: "an admin",
-    member: "a member",
+    owner: "an Owner",
+    admin: "an Admin",
+    member: "a Builder",
+    employee: "an Employee",
   };
   return words[role] ?? role;
 }

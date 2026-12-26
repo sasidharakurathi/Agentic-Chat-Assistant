@@ -51,6 +51,55 @@ with what was measured and what is known to be missing, are in
   archived (nothing deleted). Personal orgs with something in them are
   listed by the report, to archive, freeze or keep.
 
+### Added
+
+- **Knowledge that stays right** (docs/USER_GUIDE.md §4 and §10):
+  - **Owners and review dates** for each source: a person or a group,
+    and how often its content is checked. The owner is emailed when a
+    review falls due, and an answer's sources show who owns each one.
+  - **The approval card** shows what changed in each document (a line
+    diff), the corrections the version carries (review-queue items that
+    became test cases), and an **answer impact preview**: the same
+    questions asked of the live and the submitted version, with the
+    answers that change in substance marked (admins, by hand).
+  - **Contradictions** between sources are looked for when one is
+    indexed, and shown on both rows.
+  - **Ask an owner** from the review queue: the question goes to a person
+    or a group (**Questions for you**, and an email), and their answer
+    becomes a source they own (`/knowledge-requests`).
+  - **Spot checks**: the judge grades a share of live answers (off by
+    default; Members › Organisation sets the share and a monthly limit),
+    for a weekly trend on the Feedback tab. Builders see scores only;
+    admins also get the failing answers, to open with a recorded reason
+    (`/assistants/{id}/spot-checks`).
+  - **Google Drive sources**: a file, or a folder of them, read by the
+    server's own service account and checked hourly for changes
+    (`GOOGLE_DRIVE_CREDENTIALS_JSON`, OPERATIONS §2).
+- **Playbooks**: step-by-step procedures on an assistant (Settings ›
+  Playbooks), part of its version; the agent reads one when a request
+  matches it (`read_playbook`, allowed without asking).
+- **Files in a chat**: PDF, Word, Excel, CSV, text and Markdown files
+  attached to a message, read for that conversation only (up to 10 MB,
+  three a message, 150,000 characters each), with credentials masked and
+  downloads never served inline.
+- **Scheduled questions** (**Scheduled**): an assistant asked something
+  daily, on weekdays or weekly, as each recipient (yourself, or each
+  member of a group of up to 50, set by the assistant's editors), with
+  the answer as a new Chat conversation and an email saying it's ready
+  (`/schedules`, `/assistants/{id}/schedules`).
+- **The knowledge library** (**Library**): documents kept once for the
+  organisation and used by many assistants through linked copies that
+  follow the item's access, owner, review and content, and reuse each
+  other's indexing (`/library`, `/assistants/{id}/library/{item}`).
+- **Four use-case packs** among the samples: Company Assistant, HR
+  policies, Compliance guidance and Support agent copilot, each with
+  documents, an eval suite and playbooks.
+- **Eval question kinds** (KG-0): a case can say what kind of question it
+  asks, the scorecard and the gate break results down by kind, and
+  retrieval is scored per case.
+- The unit tests run in parallel (`pytest -n auto`); integration tests
+  stay serial.
+
 ### Changed
 
 - **The rest of the second security pass, and what the first builds left**
@@ -410,6 +459,19 @@ scripts.demo_helpdesk` for its demo database.
 - Approvals a crashed process left pending are closed within a minute,
   and a question a crash left unanswered gets a reply saying so
   (EXPLAINER §16, 7a.7).
+- Sonnet 5.5 no longer fails where thinking is switched off: it always
+  thinks, like Opus 5.5. Claude Haiku 5.5 is priced, and "haiku" now
+  means it; prompts over 100,000 tokens are priced at its long-prompt
+  rate.
+- Indexing that Voyage rate-limits waits and tries again (up to five
+  times), and no more than four Voyage calls run at once per process.
+- Two reindexes of one source at once no longer leave two copies of it.
+- After switching between Voyage and the local embedding model, sources
+  indexed by the other one are flagged, with **Reindex all**, instead of
+  quietly matching nothing.
+- The eval judge sees each cited passage whole (it saw 1,200 characters),
+  so answers citing a fact further into a passage no longer fail
+  groundedness and citations.
 - A weak connection no longer signs people out: only a refused session
   does. The app keeps the session through a dropped network, a 429 or a
   5xx and retries by itself; a refresh retried after its reply was lost

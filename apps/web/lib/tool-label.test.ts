@@ -47,6 +47,11 @@ describe("toolNodeType", () => {
 describe("toolSentence", () => {
   it("says what a call did in plain words", () => {
     expect(toolSentence("mcp__caps__sql_query", { sql: "select 1" })).toBe("Ran a SQL query");
+    expect(toolSentence("mcp__caps__read_playbook", { name: "Reset a laptop" })).toBe(
+      'Followed the playbook "Reset a laptop"',
+    );
+    expect(toolSentence("mcp__caps__read_playbook", {})).toBe("Followed a playbook");
+    expect(toolSentence("mcp__caps__hand_off", { note: "x" })).toBe("Asked a person for help");
     expect(toolSentence("mcp__caps__sql_introspect", { table: "tickets" })).toBe(
       "Looked up the columns of tickets",
     );
@@ -69,5 +74,20 @@ describe("toolSentence", () => {
     const s = toolSentence("mcp__caps__kb_search", { query: "x".repeat(200) });
     expect(s.length).toBeLessThan(100);
     expect(s.endsWith('…"')).toBe(true);
+  });
+
+  it("leaves an employee's step, already in words, as it is", () => {
+    // The server words an employee's steps itself (Phase 8.1).
+    expect(toolSentence("Searched the knowledge base")).toBe("Searched the knowledge base");
+    expect(toolSentence("Looked up data", {})).toBe("Looked up data");
+  });
+});
+
+describe("toolNodeType for an employee's steps", () => {
+  it("draws each in its capability's colour", () => {
+    expect(toolNodeType("Searched the knowledge base")).toBe("knowledge_base");
+    expect(toolNodeType("Looked up data")).toBe("database");
+    expect(toolNodeType("Checked its notes")).toBe("memory");
+    expect(toolNodeType("Did a calculation")).toBe("tool");
   });
 });

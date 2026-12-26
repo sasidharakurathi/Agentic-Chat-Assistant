@@ -173,6 +173,7 @@ class _Projection:
                     models=config.models.model_copy(deep=True),
                     approval_policy=config.approval_policy.model_copy(deep=True),
                     handoff=config.handoff.model_copy(deep=True),
+                    playbooks=[p.model_copy() for p in config.playbooks],
                 ),
             ),
             OutputNode(

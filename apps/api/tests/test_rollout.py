@@ -199,8 +199,12 @@ async def test_single_mode_has_one_organisation(
 ) -> None:
     monkeypatch.setattr(settings, "org_mode", "single")
     monkeypatch.setattr(settings, "registration", "open")
+    signup = lambda: client.get(f"{API}/auth/providers")  # noqa: E731
+    assert (await signup()).json()["signup"] is True, "a new install's first account"
     first = await _register(client, "owner@example.com")
     assert first.status_code == 201
+    # The landing and sign-in pages stop offering sign-up: it would be refused.
+    assert (await signup()).json()["signup"] is False
     owner = {"Authorization": f"Bearer {first.json()['access_token']}"}
     (org,) = (await client.get(f"{API}/orgs", headers=owner)).json()["items"]
     assert org["is_personal"] is False, "the first account's org is the company's"
@@ -254,6 +258,9 @@ async def test_admins_read_the_settings_and_only_the_owner_changes_them(
         "internal_destinations": [],
         # Phase 9.7: no cap on builder testing until the owner sets one.
         "builder_monthly_usd": None,
+        # Spot checks (F7): off until the owner sets a share, then capped.
+        "spot_check_percent": 0.0,
+        "spot_check_monthly_usd": 5.0,
         "org_mode": "multi",
         "can_edit": False,
     }

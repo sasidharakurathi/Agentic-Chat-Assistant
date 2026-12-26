@@ -14,7 +14,8 @@ import type { Conversation } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 /** The chat page's conversation list (docs/DESIGN.md section 7, Chat): a
- *  back link to the assistant's settings, New chat, then the conversations
+ *  back link (the assistant's settings, or Chat for an employee, who has no
+ *  settings to go back to), New chat, then the conversations
  *  grouped Today, Yesterday and Earlier. The open one has the muted fill,
  *  the marker bar and `aria-current`. Rename and Archive show on hover, on
  *  focus and always on the open row (and always on touch screens), on the
@@ -36,6 +37,7 @@ export function ConversationList({
   onLoadMore,
   headerAction,
   scope,
+  back,
 }: {
   assistantId: string;
   name: string;
@@ -55,6 +57,8 @@ export function ConversationList({
   headerAction?: ReactNode;
   /** Admins only: list everyone's conversations, not only theirs (7b.2). */
   scope?: { everyone: boolean; onChange: (everyone: boolean) => void };
+  /** Where the back link goes; the assistant's settings when not given. */
+  back?: { href: string; label: string };
 }) {
   const baseId = useId();
   const groups = groupByDay(rows);
@@ -62,8 +66,8 @@ export function ConversationList({
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-border flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-4 py-2">
         <BackLink
-          href={`/assistants/${assistantId}/build`}
-          label={name ? `${name} settings` : "Assistant settings"}
+          href={back?.href ?? `/assistants/${assistantId}/build`}
+          label={back?.label ?? (name ? `${name} settings` : "Assistant settings")}
           className="max-w-full min-w-0 break-words"
         />
         {headerAction}

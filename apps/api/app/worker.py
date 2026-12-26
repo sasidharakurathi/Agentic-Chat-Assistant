@@ -18,9 +18,11 @@ from typing import Any, ClassVar
 from arq import cron, func
 from arq.connections import RedisSettings
 
+from app import queue
 from app.config import settings
 from app.db.session import get_sessionmaker
 from app.logging import configure_logging, get_logger
+from app.models.rag import DataSource, DataSourceStatus
 from app.observability.otel import setup_tracing, shutdown_tracing, span
 from app.rag.ingest import ingest_data_source
 from app.services import conversation_memory
@@ -39,10 +41,21 @@ async def startup(_ctx: dict[str, Any]) -> None:
     logging.getLogger("arq").handlers = []
     logging.getLogger("arq").propagate = True
     setup_tracing(service="assistant-studio-worker")
+    # A follow-up turn runs here (a request ended): Stop, pressed on the
+    # API, reaches it the way it reaches a turn on another API worker.
+    from app.agent import interrupts
+
+    await interrupts.start_listener()
     log.info("worker_starting")
 
 
 async def shutdown(_ctx: dict[str, Any]) -> None:
+    from app.agent import interrupts
+    from app.services import turns
+
+    # Recorded as aborted, as the API does with its own.
+    await turns.shutdown()
+    await interrupts.stop_listener()
     shutdown_tracing()
     log.info("worker_stopping")
 
@@ -51,6 +64,20 @@ async def ingest_data_source_job(ctx: dict[str, Any], data_source_id: str) -> No
     with span("job.ingest_data_source", data_source_id=data_source_id):
         async with get_sessionmaker()() as session:
             await ingest_data_source(session, uuid.UUID(data_source_id))
+            source = await session.get(DataSource, uuid.UUID(data_source_id))
+            ready = source is not None and source.status is DataSourceStatus.ready
+    if ready and settings.conflict_check:
+        # Its own job: a failed check never costs the index.
+        await queue.enqueue_conflict_check(uuid.UUID(data_source_id))
+
+
+async def check_conflicts_job(ctx: dict[str, Any], data_source_id: str) -> None:
+    """Compare a freshly indexed source with the assistant's others for
+    contradicting facts (`rag.conflicts`)."""
+    from app.rag import conflicts
+
+    async with get_sessionmaker()() as session:
+        await conflicts.check(session, uuid.UUID(data_source_id))
 
 
 async def refresh_schema_job(ctx: dict[str, Any], connection_id: str) -> None:
@@ -89,6 +116,25 @@ async def run_eval_job(ctx: dict[str, Any], run_id: str) -> None:
 
     with span("job.eval_run", eval_run_id=run_id):
         await runner.run(uuid.UUID(run_id))
+
+
+async def impact_preview_job(ctx: dict[str, Any], suite_id: str) -> None:
+    """Ask a preview's questions of the live and the submitted version, then
+    compare the answers (`services.impact`)."""
+    from app.services import impact
+
+    with span("job.impact_preview", suite_id=suite_id):
+        await impact.run(uuid.UUID(suite_id))
+
+
+async def follow_up_job(ctx: dict[str, Any], conversation_id: str) -> None:
+    """Carry on in a conversation whose request ended: one turn, which reads
+    the outcome and finishes the task. Tried once; the outcome is told with
+    the person's next message otherwise."""
+    from app.services import follow_up
+
+    with span("job.follow_up", conversation_id=conversation_id):
+        await follow_up.run(uuid.UUID(conversation_id))
 
 
 async def mcp_health_sweep(ctx: dict[Any, Any], *_args: Any, **_kwargs: Any) -> None:
@@ -178,6 +224,45 @@ async def review_fixed_sweep(ctx: dict[Any, Any], *_args: Any, **_kwargs: Any) -
         log.info("review_fixed_sweep", told=told)
 
 
+async def spot_check_sweep(ctx: dict[Any, Any], *_args: Any, **_kwargs: Any) -> None:
+    """Grade a sample of live answers with the judge (`services.spot_checks`),
+    for the organisations that turned it on, within their monthly cap."""
+    from app.services import spot_checks
+
+    checked = await spot_checks.sweep()
+    if checked:
+        log.info("spot_check_sweep", checked=checked)
+
+
+async def schedule_sweep(ctx: dict[Any, Any], *_args: Any, **_kwargs: Any) -> None:
+    """Start the scheduled questions that are due (`services.schedules`):
+    each claimed first, then run as a job of its own."""
+    from app.services import schedules
+
+    started = await schedules.sweep()
+    if started:
+        log.info("schedule_sweep", started=started)
+
+
+async def run_schedule_job(ctx: dict[Any, Any], schedule_id: str) -> None:
+    """One schedule's run: a turn for each recipient, one after another."""
+    from app.services import schedules
+
+    outcome = await schedules.run(uuid.UUID(schedule_id))
+    log.info("schedule_run", schedule_id=schedule_id, **vars(outcome))
+
+
+async def drive_sync_sweep(ctx: dict[Any, Any], *_args: Any, **_kwargs: Any) -> None:
+    """Keep Google Drive sources in step with Drive (`services.drive_sources`):
+    reindex what changed, mark what is gone, add what a watched folder got."""
+    from app.services import drive_sources
+
+    async with get_sessionmaker()() as session:
+        done = await drive_sources.sync(session)
+    if done.reindexed or done.missing or done.added:
+        log.info("drive_sync_sweep", **vars(done))
+
+
 async def retention_sweep(ctx: dict[Any, Any], *_args: Any, **_kwargs: Any) -> None:
     """Erase for good the conversations quiet for longer than each
     organisation keeps them (Phase 8.10), in small batches. Held ones stay.
@@ -208,6 +293,16 @@ async def knowledge_sweep(ctx: dict[Any, Any], *_args: Any, **_kwargs: Any) -> N
         await session.commit()
     if removed:
         log.info("knowledge_sweep", removed=removed)
+
+
+async def source_review_sweep(ctx: dict[Any, Any], *_args: Any, **_kwargs: Any) -> None:
+    """Email the owners of knowledge sources and library items whose review
+    fell due, once a cycle (`services.source_reviews`, `services.library`)."""
+    from app.services import library, source_reviews
+
+    async with get_sessionmaker()() as session:
+        await source_reviews.notify_due(session)
+        await library.notify_due(session)
 
 
 async def send_mail_job(ctx: dict[Any, Any], message_id: str, data: dict) -> None:
@@ -264,15 +359,27 @@ class WorkerSettings:
         # simply cancelled mid-way.
         func(ingest_data_source_job, timeout=settings.ingest_job_timeout_s),
         refresh_schema_job,
+        func(check_conflicts_job, timeout=300),
         summarize_conversation_job,
         func(run_eval_job, timeout=settings.eval_job_timeout_s),
+        # Two runs and a comparison.
+        func(impact_preview_job, timeout=settings.eval_job_timeout_s * 2),
+        func(follow_up_job, max_tries=1, timeout=1800),
+        # A turn per recipient, up to fifty: never retried, which would ask twice.
+        func(run_schedule_job, max_tries=1, timeout=3600),
     ]
     cron_jobs: ClassVar = [
         cron(mcp_health_sweep, minute={0, 15, 30, 45}, run_at_startup=False, timeout=600),
         cron(agent_files_sweep, hour={3}, minute={30}, run_at_startup=False, timeout=600),
         cron(knowledge_sweep, hour={3}, minute={45}, run_at_startup=False, timeout=600),
+        # Morning, so the email is there when the owner starts work.
+        cron(source_review_sweep, hour={4}, minute={0}, run_at_startup=False, timeout=600),
         cron(retention_sweep, hour={2}, minute={30}, run_at_startup=False, timeout=1800),
         cron(review_fixed_sweep, minute=set(range(0, 60, 5)), run_at_startup=False, timeout=240),
+        cron(drive_sync_sweep, minute={41}, run_at_startup=False, timeout=1800),
+        cron(schedule_sweep, minute=set(range(1, 60, 5)), run_at_startup=False, timeout=120),
+        # Off the quarter hours the MCP health sweep takes.
+        cron(spot_check_sweep, minute={7, 22, 37, 52}, run_at_startup=False, timeout=840),
         # Every minute, starting at once: a restart is exactly when it matters.
         cron(recovery_sweep, run_at_startup=True, timeout=55),
         cron(audit_seal, run_at_startup=True, timeout=55),
@@ -287,6 +394,9 @@ __all__ = [
     "WorkerSettings",
     "agent_files_sweep",
     "audit_seal",
+    "check_conflicts_job",
+    "follow_up_job",
+    "impact_preview_job",
     "ingest_data_source_job",
     "knowledge_sweep",
     "mcp_health_sweep",
@@ -295,5 +405,6 @@ __all__ = [
     "review_fixed_sweep",
     "run_eval_job",
     "send_mail_job",
+    "source_review_sweep",
     "summarize_conversation_job",
 ]

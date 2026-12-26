@@ -357,11 +357,17 @@ _tasks: set[asyncio.Task[None]] = set()
 
 
 async def start(
-    conversation_id: uuid.UUID, text: str, *, attachment_ids: list[uuid.UUID] | None = None
+    conversation_id: uuid.UUID,
+    text: str,
+    *,
+    attachment_ids: list[uuid.UUID] | None = None,
+    follow_up: bool = False,
 ) -> str:
     """Start a turn and return its id. It runs whether or not anyone
     watches. Raises `TurnInProgress` if one is already running here.
-    `attachment_ids`: screenshots sent with the message (Phase 9.6)."""
+    `attachment_ids`: screenshots sent with the message (Phase 9.6).
+    `follow_up`: no message, the assistant carrying on after a request
+    ended (`follow_up`)."""
     cid = str(conversation_id)
     turn_id = uuid.uuid4().hex
     turn_log = _primary()
@@ -378,7 +384,8 @@ async def start(
         _in_memory.add(turn_id)
 
     task = asyncio.create_task(
-        _drive(turn_log, cid, turn_id, text, list(attachment_ids or [])), name=f"turn:{turn_id}"
+        _drive(turn_log, cid, turn_id, text, list(attachment_ids or []), follow_up=follow_up),
+        name=f"turn:{turn_id}",
     )
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
@@ -391,8 +398,12 @@ async def _drive(
     turn_id: str,
     text: str,
     attachment_ids: list[uuid.UUID] | None = None,
+    *,
+    follow_up: bool = False,
 ) -> None:
-    """Run one turn to its end, appending every event to its log."""
+    """Run one turn to its end, appending every event to its log. A
+    request that ended while it ran is carried on from after it (only
+    once: a follow-up that couldn't run doesn't start another)."""
     failed_append = False
 
     async def emit(frame: str) -> None:
@@ -421,6 +432,7 @@ async def _drive(
                     conversation_id=uuid.UUID(cid),
                     text=text,
                     attachment_ids=attachment_ids,
+                    follow_up=follow_up,
                 )
             ) as events,
         ):
@@ -452,6 +464,19 @@ async def _drive(
             await turn_log.finish(cid, turn_id)
         with contextlib.suppress(Exception):
             await turn_log.release(cid, turn_id)
+    if not follow_up:
+        from app.services import follow_up as follow_up_svc
+
+        with contextlib.suppress(Exception):
+            if await follow_up_svc.due(uuid.UUID(cid)):
+                await follow_up_svc.dispatch(uuid.UUID(cid))
+
+
+async def wait(turn_id: str) -> None:
+    """Wait for a turn started in this process to end."""
+    for task in list(_tasks):
+        if task.get_name() == f"turn:{turn_id}":
+            await asyncio.wait([task])
 
 
 async def follow(

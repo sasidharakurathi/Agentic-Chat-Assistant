@@ -20,7 +20,7 @@ from app.agent.citations import CitationRegistry
 from app.db.session import get_sessionmaker
 from app.models.rag import DataSourceStatus
 from app.rag.retrieve import retrieve
-from app.schemas.assistant_config import RagConfig
+from app.schemas.assistant_config import RagConfig, RagRetrieval
 from app.services import data_sources as data_sources_svc
 
 _KB_SEARCH_SCHEMA = {
@@ -90,21 +90,16 @@ def build_kb_search_tool(
         if not query:
             return _err("error: empty query")
 
-        scope = _scope(args.get("source_ids"), allowed)
+        scope = search_scope(args.get("source_ids"), allowed)
         if isinstance(scope, str):
             return _err(scope)
-
-        config = rag.retrieval
-        k = args.get("k")
-        if isinstance(k, int) and 0 < k < config.rerank_top_n:
-            config = config.model_copy(update={"rerank_top_n": k})
 
         async with get_sessionmaker()() as session:
             results = await retrieve(
                 session,
                 assistant_id=assistant_id,
                 query=query,
-                config=config,
+                config=search_config(rag.retrieval, args),
                 source_ids=scope,
                 documents=documents,
             )
@@ -145,7 +140,19 @@ def build_kb_search_tool(
     )
 
 
-def _scope(requested: object, allowed: list[uuid.UUID] | None) -> list[uuid.UUID] | str | None:
+def search_config(config: RagRetrieval, args: dict[str, Any]) -> RagRetrieval:
+    """The retrieval settings one kb_search call ran with: the model may ask
+    for fewer results than `rerank_top_n`, never more. Shared with eval
+    scoring, which runs a turn's searches again (`evals/labels.py`)."""
+    k = args.get("k")
+    if isinstance(k, int) and 0 < k < config.rerank_top_n:
+        return config.model_copy(update={"rerank_top_n": k})
+    return config
+
+
+def search_scope(
+    requested: object, allowed: list[uuid.UUID] | None
+) -> list[uuid.UUID] | str | None:
     """The sources a search may cover: the model's `source_ids` narrowed to
     what this assistant allows (its `rag.source_ids`, when set). An error
     message (a str) if the request is malformed or leaves nothing."""
@@ -203,4 +210,4 @@ def build_kb_list_sources_tool(
     )
 
 
-__all__ = ["build_kb_list_sources_tool", "build_kb_search_tool"]
+__all__ = ["build_kb_list_sources_tool", "build_kb_search_tool", "search_config", "search_scope"]
