@@ -4,6 +4,10 @@ Release notes, prepared for the team to review before tagging. The full
 list of what is in it is [`CHANGELOG.md`](../CHANGELOG.md); how each piece
 works is [`EXPLAINER.md`](EXPLAINER.md).
 
+> **Read this before tagging.** These notes were written on 1 October 2026. Much was added after
+> that date, and some limits below are fixed. The newer work is under "Unreleased" in the
+> changelog. Update these notes and run the checks again before you tag 1.0.0.
+
 ## What it is
 
 A self-hosted platform for building chat assistants that answer from your
@@ -91,11 +95,9 @@ Each is described, with what it means for an operator, in
 
 - Images are built for amd64 only (the plan asked for arm64 too).
 - Measured as one API process; more than one was not load-tested.
-- The production stack was validated (`docker compose config`, the
-  preflight, the backup scripts against the development stack) but not
-  brought up end to end, and the Caddy configuration has not been loaded
-  by Caddy. [`MANUAL_TESTING.md`](MANUAL_TESTING.md) §12.6 is the
-  procedure.
+- The production stack has run on one Windows machine at
+  `https://localhost`. It has not been tried on a public Linux server.
+  [`MANUAL_TESTING.md`](MANUAL_TESTING.md) §12.6 is the procedure.
 - The separate `minio/mc` image could not be pulled while this was
   built; the stack no longer needs it. Pin `MINIO_IMAGE` to an image you
   have tested.
@@ -142,6 +144,6 @@ the explainer records both per task.
 
 ## Credits
 
-Built by a two-person team with Claude Code, task by task against
+Built with Claude Code, task by task against
 [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md). Every task's tests,
 mutation checks and live checks are recorded in the explainer.
