@@ -28,13 +28,13 @@ Owned by: Finance Operations
 
 The ticketing system. Every customer contact that needs follow-up becomes a CareDesk ticket. Tags route a ticket to the right team:
 
-| Tag | Goes to | Used for |
-|---|---|---|
-| WTY | Product Quality | Warranty claims |
-| RCL | Product Quality | Recall returns |
-| DIT | Courier Liaison | Damaged-in-transit claims |
-| PRV | Privacy Office | Personal data requests |
-| ESC | Customer Care team leads | Level 2 escalations |
+| Tag | Goes to                  | Used for                  |
+| --- | ------------------------ | ------------------------- |
+| WTY | Product Quality          | Warranty claims           |
+| RCL | Product Quality          | Recall returns            |
+| DIT | Courier Liaison          | Damaged-in-transit claims |
+| PRV | Privacy Office           | Personal data requests    |
+| ESC | Customer Care team leads | Level 2 escalations       |
 
 Owned by: Customer Care
 

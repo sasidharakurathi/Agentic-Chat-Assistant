@@ -4,18 +4,12 @@
       "input": "How much does the Ridgeline 2 tent weigh packed?",
       "expected": {
         "reference": "2.1 kg.",
-        "contains": [
-          "2.1"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["2.1"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 tent"
-        ]
+        "relevant_sources": ["Ridgeline 2 tent"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -25,18 +19,12 @@
       "input": "How much is the fitted rain cover for the Summit 45?",
       "expected": {
         "reference": "£15, sold separately.",
-        "contains": [
-          "15"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["15"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Summit 45 backpack"
-        ]
+        "relevant_sources": ["Summit 45 backpack"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -46,18 +34,12 @@
       "input": "How many characters can be embroidered on a Summit 45 lid?",
       "expected": {
         "reference": "Up to 12 characters, for £10.",
-        "contains": [
-          "12"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["12"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Summit 45 backpack"
-        ]
+        "relevant_sources": ["Summit 45 backpack"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -67,18 +49,12 @@
       "input": "What wind speed should the Ridgeline 2 not be used in?",
       "expected": {
         "reference": "Winds over 50 km/h.",
-        "contains": [
-          "50"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["50"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 tent"
-        ]
+        "relevant_sources": ["Ridgeline 2 tent"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -88,18 +64,12 @@
       "input": "What does a replacement Ridgeline 2 pole set cost when it isn't part of the recall?",
       "expected": {
         "reference": "£35.",
-        "contains": [
-          "35"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["35"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 tent"
-        ]
+        "relevant_sources": ["Ridgeline 2 tent"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -110,15 +80,11 @@
       "expected": {
         "reference": "Monday to Saturday, 9:00 to 18:00.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Support hours and escalation"
-        ]
+        "relevant_sources": ["Support hours and escalation"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -128,18 +94,12 @@
       "input": "How quickly does a level 2 escalation get a reply?",
       "expected": {
         "reference": "Within 4 working hours.",
-        "contains": [
-          "4"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["4"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Support hours and escalation"
-        ]
+        "relevant_sources": ["Support hours and escalation"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -149,18 +109,12 @@
       "input": "Who reviews a complaint when the customer isn't happy with how level 2 handled it?",
       "expected": {
         "reference": "The Head of Customer Care, who replies within 10 working days.",
-        "contains": [
-          "Head of Customer Care"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Head of Customer Care"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Support hours and escalation"
-        ]
+        "relevant_sources": ["Support hours and escalation"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -170,18 +124,12 @@
       "input": "After an account is deleted, how long do we keep order and payment records?",
       "expected": {
         "reference": "6 years, because the law requires it.",
-        "contains": [
-          "6"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["6"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Customer data requests"
-        ]
+        "relevant_sources": ["Customer data requests"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -191,18 +139,12 @@
       "input": "What must a customer give to confirm who they are before a data request?",
       "expected": {
         "reference": "The email address on their account and the number of one recent order.",
-        "contains": [
-          "email"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["email"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Customer data requests"
-        ]
+        "relevant_sources": ["Customer data requests"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -212,18 +154,12 @@
       "input": "How long does the Privacy Office take to reply to a data request?",
       "expected": {
         "reference": "Within 30 days, by email.",
-        "contains": [
-          "30"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["30"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Customer data requests"
-        ]
+        "relevant_sources": ["Customer data requests"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -233,18 +169,12 @@
       "input": "Within how many hours of delivery must a customer report transit damage?",
       "expected": {
         "reference": "Within 48 hours of delivery.",
-        "contains": [
-          "48"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["48"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Damaged-in-transit claims"
-        ]
+        "relevant_sources": ["Damaged-in-transit claims"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -254,18 +184,12 @@
       "input": "How long is store credit valid?",
       "expected": {
         "reference": "24 months from the day it is issued.",
-        "contains": [
-          "24"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["24"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Store credit and gift cards"
-        ]
+        "relevant_sources": ["Store credit and gift cards"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -275,18 +199,12 @@
       "input": "What is the largest goodwill gesture a team lead can give as store credit?",
       "expected": {
         "reference": "Up to £25.",
-        "contains": [
-          "25"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["25"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Store credit and gift cards"
-        ]
+        "relevant_sources": ["Store credit and gift cards"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -296,18 +214,12 @@
       "input": "What values are gift cards sold in?",
       "expected": {
         "reference": "From £10 to £250.",
-        "contains": [
-          "250"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["250"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Store credit and gift cards"
-        ]
+        "relevant_sources": ["Store credit and gift cards"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -317,18 +229,12 @@
       "input": "How long after delivery can a customer ask for a price match?",
       "expected": {
         "reference": "Within 14 days of delivery, or before buying.",
-        "contains": [
-          "14"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["14"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Price match policy"
-        ]
+        "relevant_sources": ["Price match policy"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -338,18 +244,12 @@
       "input": "How much does the Ridge tier of the Fernhollow Club cost a year?",
       "expected": {
         "reference": "£20 a year.",
-        "contains": [
-          "20"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["20"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Fernhollow Club membership"
-        ]
+        "relevant_sources": ["Fernhollow Club membership"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -359,18 +259,12 @@
       "input": "What birthday voucher does a Summit member get?",
       "expected": {
         "reference": "£10.",
-        "contains": [
-          "10"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["10"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Fernhollow Club membership"
-        ]
+        "relevant_sources": ["Fernhollow Club membership"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -381,15 +275,11 @@
       "expected": {
         "reference": "2 working days, from the Northgate warehouse shop, free.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -399,18 +289,12 @@
       "input": "How often does BrightPost tracking update?",
       "expected": {
         "reference": "Every hour.",
-        "contains": [
-          "hour"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["hour"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -420,19 +304,12 @@
       "input": "Which Ridgeline 2 batches are recalled?",
       "expected": {
         "reference": "Batches R2-2511 and R2-2512, made in November and December 2025.",
-        "contains": [
-          "R2-2511",
-          "R2-2512"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["R2-2511", "R2-2512"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 pole recall"
-        ]
+        "relevant_sources": ["Ridgeline 2 pole recall"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -442,18 +319,12 @@
       "input": "What fabric is the Summit 45 made of?",
       "expected": {
         "reference": "210-denier recycled nylon.",
-        "contains": [
-          "recycled"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["recycled"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Summit 45 backpack"
-        ]
+        "relevant_sources": ["Summit 45 backpack"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -463,18 +334,12 @@
       "input": "How long is an RMA number valid?",
       "expected": {
         "reference": "14 days. After that, a new form is needed.",
-        "contains": [
-          "14"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["14"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Returns authorisation form"
-        ]
+        "relevant_sources": ["Returns authorisation form"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -485,15 +350,11 @@
       "expected": {
         "reference": "1 year from delivery.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Warranty policy"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -504,15 +365,11 @@
       "expected": {
         "reference": "Within 2 working days of it arriving.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Returns authorisation form"
-        ]
+        "relevant_sources": ["Returns authorisation form"]
       },
       "metadata": {
         "question_kind": "single_fact"
@@ -522,19 +379,12 @@
       "input": "A customer wants to return an unused jacket 45 days after delivery. What do they need first, and which team checks the item when it arrives?",
       "expected": {
         "reference": "A returns authorisation form (an RMA number), raised before sending it, for store credit only. The Returns Desk checks it within 2 working days.",
-        "contains": [
-          "Returns Desk"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Returns Desk"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Refund policy",
-          "Returns authorisation form"
-        ]
+        "relevant_sources": ["Refund policy", "Returns authorisation form"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -544,19 +394,12 @@
       "input": "How long after Customer Care starts a refund within 30 days will the money reach the customer?",
       "expected": {
         "reference": "Finance Operations pays it through Ledgerly; it reaches the customer within 5 working days.",
-        "contains": [
-          "5"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["5"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Refund policy",
-          "Internal systems"
-        ]
+        "relevant_sources": ["Refund policy", "Internal systems"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -566,19 +409,12 @@
       "input": "Which team owns the system that RMA numbers come from?",
       "expected": {
         "reference": "RMA numbers come from Returnbox, which the Returns Desk owns.",
-        "contains": [
-          "Returns Desk"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Returns Desk"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Returns authorisation form",
-          "Internal systems"
-        ]
+        "relevant_sources": ["Returns authorisation form", "Internal systems"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -588,20 +424,12 @@
       "input": "A ticket about a Ridgeline 2 from batch R2-2511 needs which CareDesk tag, and which team does that tag route it to?",
       "expected": {
         "reference": "Tag it RCL, which routes it to Product Quality.",
-        "contains": [
-          "RCL",
-          "Product Quality"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["RCL", "Product Quality"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 pole recall",
-          "Internal systems"
-        ]
+        "relevant_sources": ["Ridgeline 2 pole recall", "Internal systems"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -611,19 +439,12 @@
       "input": "How long is the warranty on a Summit 45 backpack delivered in May 2026?",
       "expected": {
         "reference": "It is in the backpacks category, so 5 years (backpacks delivered from 15 April 2026).",
-        "contains": [
-          "5"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["5"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Summit 45 backpack",
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Summit 45 backpack", "Warranty policy"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -633,19 +454,12 @@
       "input": "How long is the warranty on a Ridgeline 2 tent?",
       "expected": {
         "reference": "It is in the tents category, so 2 years from delivery.",
-        "contains": [
-          "2"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["2"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 tent",
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Ridgeline 2 tent", "Warranty policy"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -656,16 +470,11 @@
       "expected": {
         "reference": "Their money back: Summit members have a 60-day refund window instead of 30 days.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Refund policy",
-          "Fernhollow Club membership"
-        ]
+        "relevant_sources": ["Refund policy", "Fernhollow Club membership"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -675,20 +484,12 @@
       "input": "Which courier delivers an express order, and who files the claim if it arrives crushed?",
       "expected": {
         "reference": "BrightPost delivers express orders; Courier Liaison files the claim with BrightPost (CareDesk tag DIT, within 48 hours).",
-        "contains": [
-          "BrightPost",
-          "Courier Liaison"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["BrightPost", "Courier Liaison"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Delivery and shipping",
-          "Damaged-in-transit claims"
-        ]
+        "relevant_sources": ["Delivery and shipping", "Damaged-in-transit claims"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -698,19 +499,12 @@
       "input": "A warranty claim on a stove can't be repaired or replaced. How long can the customer use what they get instead?",
       "expected": {
         "reference": "They get store credit for the price paid, valid for 24 months.",
-        "contains": [
-          "24"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["24"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Warranty policy",
-          "Store credit and gift cards"
-        ]
+        "relevant_sources": ["Warranty policy", "Store credit and gift cards"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -720,19 +514,12 @@
       "input": "After a store-credit return is accepted, who issues the credit and how soon does it appear?",
       "expected": {
         "reference": "The Returns Desk asks Finance Operations, which issues it in Ledgerly; it appears within 1 working day.",
-        "contains": [
-          "Finance Operations"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Finance Operations"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Returns authorisation form",
-          "Internal systems"
-        ]
+        "relevant_sources": ["Returns authorisation form", "Internal systems"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -742,20 +529,12 @@
       "input": "A customer leaving the Fernhollow Club wants their membership data deleted. Who handles it, and how long until they hear back?",
       "expected": {
         "reference": "The Privacy Office, which replies by email within 30 days.",
-        "contains": [
-          "Privacy Office",
-          "30"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Privacy Office", "30"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Fernhollow Club membership",
-          "Customer data requests"
-        ]
+        "relevant_sources": ["Fernhollow Club membership", "Customer data requests"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -765,19 +544,12 @@
       "input": "Who approves a price match, and which CareDesk tag escalates the ticket to them?",
       "expected": {
         "reference": "A Customer Care team lead approves it; tag the ticket ESC (a level 2 escalation).",
-        "contains": [
-          "ESC"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["ESC"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Price match policy",
-          "Support hours and escalation"
-        ]
+        "relevant_sources": ["Price match policy", "Support hours and escalation"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -787,19 +559,12 @@
       "input": "When the difference from a price match is refunded after payment, how soon does the customer see it?",
       "expected": {
         "reference": "Finance Operations refunds it through Ledgerly, reaching the customer within 5 working days.",
-        "contains": [
-          "5"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["5"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Price match policy",
-          "Internal systems"
-        ]
+        "relevant_sources": ["Price match policy", "Internal systems"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -809,19 +574,12 @@
       "input": "A Summit member needs a tent delivered tomorrow. What delivery do they get, and what would it cost someone who isn't a member?",
       "expected": {
         "reference": "Free express delivery; express costs £9.95 otherwise.",
-        "contains": [
-          "9.95"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["9.95"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Fernhollow Club membership",
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Fernhollow Club membership", "Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -831,19 +589,12 @@
       "input": "A Summit member in the Scottish Highlands wants next-day delivery. What will happen?",
       "expected": {
         "reference": "Summit members get free express, but express isn't available to the Scottish Highlands; standard delivery takes up to 7 working days there.",
-        "contains": [
-          "7"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["7"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Fernhollow Club membership",
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Fernhollow Club membership", "Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -853,20 +604,12 @@
       "input": "A Summit 45 delivered on 1 March 2026 has a zip that failed in normal use. How long is its warranty, and who assesses the claim?",
       "expected": {
         "reference": "3 years, because it was delivered before 15 April 2026; Product Quality assesses the claim within 10 working days.",
-        "contains": [
-          "3",
-          "Product Quality"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["3", "Product Quality"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Summit 45 backpack",
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Summit 45 backpack", "Warranty policy"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -876,19 +619,12 @@
       "input": "An express parcel's tracking hasn't moved for 3 working days. Which team takes it on, and what is its email address?",
       "expected": {
         "reference": "It counts as lost (2 working days on express); raise a DIT ticket and Courier Liaison takes it, at couriers@fernhollow.example.",
-        "contains": [
-          "couriers@fernhollow.example"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["couriers@fernhollow.example"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Delivery and shipping",
-          "Teams and contacts"
-        ]
+        "relevant_sources": ["Delivery and shipping", "Teams and contacts"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -898,19 +634,12 @@
       "input": "A customer says a Ridgeline 2 pole splintered and cut their hand, at 22:00 on a Sunday. What do I do?",
       "expected": {
         "reference": "Phone the Product Quality on-call engineer straight away (number pinned in the Customer Care chat channel), then open a CareDesk ticket.",
-        "contains": [
-          "on-call"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["on-call"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 pole recall",
-          "Support hours and escalation"
-        ]
+        "relevant_sources": ["Ridgeline 2 pole recall", "Support hours and escalation"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -920,19 +649,12 @@
       "input": "A personalised Summit 45 has a faulty hip belt. Can the customer return it, and what can they do instead?",
       "expected": {
         "reference": "It can't be returned, because it is personalised, but the warranty applies: open a CareDesk ticket tagged WTY.",
-        "contains": [
-          "WTY"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["WTY"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Summit 45 backpack",
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Summit 45 backpack", "Warranty policy"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -942,19 +664,12 @@
       "input": "Who pays out a recall refund, and through which system?",
       "expected": {
         "reference": "It is a full refund to the original payment method, paid by Finance Operations through Ledgerly.",
-        "contains": [
-          "Ledgerly"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Ledgerly"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 pole recall",
-          "Teams and contacts"
-        ]
+        "relevant_sources": ["Ridgeline 2 pole recall", "Teams and contacts"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -964,19 +679,12 @@
       "input": "A parcel arrives on day 40 with no RMA number on it. What happens to it, and what should the customer have done?",
       "expected": {
         "reference": "It is sent back to the customer at their own cost; they needed a returns authorisation form and to write the RMA number on the parcel.",
-        "contains": [
-          "RMA"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["RMA"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Refund policy",
-          "Returns authorisation form"
-        ]
+        "relevant_sources": ["Refund policy", "Returns authorisation form"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -986,19 +694,12 @@
       "input": "Which team owns the system where Fernhollow Club membership is recorded?",
       "expected": {
         "reference": "Membership is recorded in Trailhead, which Customer Care owns.",
-        "contains": [
-          "Customer Care"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Customer Care"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Fernhollow Club membership",
-          "Internal systems"
-        ]
+        "relevant_sources": ["Fernhollow Club membership", "Internal systems"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -1008,19 +709,12 @@
       "input": "A customer paid £30 in store credit and £50 by card, and returns the order within 30 days. What do they get back?",
       "expected": {
         "reference": "£30 back as store credit and £50 refunded to the card.",
-        "contains": [
-          "store credit"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["store credit"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Store credit and gift cards",
-          "Refund policy"
-        ]
+        "relevant_sources": ["Store credit and gift cards", "Refund policy"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -1030,19 +724,12 @@
       "input": "If an item damaged in transit is out of stock, who refunds the customer, and how long does the refund take?",
       "expected": {
         "reference": "Finance Operations refunds them in full to the original payment method, within 5 working days.",
-        "contains": [
-          "Finance Operations"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Finance Operations"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Damaged-in-transit claims",
-          "Internal systems"
-        ]
+        "relevant_sources": ["Damaged-in-transit claims", "Internal systems"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -1052,19 +739,12 @@
       "input": "A Ridgeline 2 from batch R2-2603 has a pole that snapped after 18 months of normal use. Is it covered, and how?",
       "expected": {
         "reference": "It isn't recalled (only R2-2511 and R2-2512 are), but tents have a 2-year warranty that covers poles breaking without misuse: open a WTY claim.",
-        "contains": [
-          "WTY"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["WTY"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 pole recall",
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Ridgeline 2 pole recall", "Warranty policy"]
       },
       "metadata": {
         "question_kind": "multi_hop"
@@ -1074,19 +754,12 @@
       "input": "How did the refund window change on 1 January 2026?",
       "expected": {
         "reference": "It went from 60 days to 30 days, and store-credit returns were added for days 31 to 90.",
-        "contains": [
-          "60",
-          "30"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["60", "30"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Policy change log"
-        ]
+        "relevant_sources": ["Policy change log"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1096,19 +769,12 @@
       "input": "What did express delivery cost before March 2026, compared with now?",
       "expected": {
         "reference": "£7.95 before 1 March 2026; £9.95 now.",
-        "contains": [
-          "7.95",
-          "9.95"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["7.95", "9.95"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Policy change log"
-        ]
+        "relevant_sources": ["Policy change log"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1119,15 +785,11 @@
       "expected": {
         "reference": "A backpack: 5 years, against 2 years for a tent.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Warranty policy"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1137,19 +799,12 @@
       "input": "How do the Ridge and Summit tiers compare on fee and discount?",
       "expected": {
         "reference": "Ridge: £20 a year, 10% off. Summit: £45 a year, 15% off.",
-        "contains": [
-          "20",
-          "45"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["20", "45"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Fernhollow Club membership"
-        ]
+        "relevant_sources": ["Fernhollow Club membership"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1159,20 +814,12 @@
       "input": "Which is heavier, the Ridgeline 2 or the Summit 45?",
       "expected": {
         "reference": "The Ridgeline 2 (2.1 kg) is heavier than the Summit 45 (1.4 kg).",
-        "contains": [
-          "2.1",
-          "1.4"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["2.1", "1.4"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 tent",
-          "Summit 45 backpack"
-        ]
+        "relevant_sources": ["Ridgeline 2 tent", "Summit 45 backpack"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1182,19 +829,12 @@
       "input": "Which costs more, the Ridgeline 2 or the Summit 45, and by how much?",
       "expected": {
         "reference": "The Ridgeline 2: £249 against £129, £120 more.",
-        "contains": [
-          "120"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["120"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 tent",
-          "Summit 45 backpack"
-        ]
+        "relevant_sources": ["Ridgeline 2 tent", "Summit 45 backpack"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1205,15 +845,11 @@
       "expected": {
         "reference": "BrightPost updates every hour; Swiftline Couriers once a day.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1223,19 +859,12 @@
       "input": "How do standard and express delivery differ in time and price?",
       "expected": {
         "reference": "Standard: 3 to 5 working days, £4.95, free over £60. Express: next working day if ordered by 14:00, £9.95.",
-        "contains": [
-          "4.95",
-          "9.95"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["4.95", "9.95"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1245,19 +874,12 @@
       "input": "How long is a gift card valid compared with store credit?",
       "expected": {
         "reference": "Gift cards: 36 months (24 if bought before 1 November 2025). Store credit: 24 months.",
-        "contains": [
-          "36",
-          "24"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["36", "24"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Store credit and gift cards"
-        ]
+        "relevant_sources": ["Store credit and gift cards"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1268,15 +890,11 @@
       "expected": {
         "reference": "Yes in July 2026; no in September 2026, since marketplace sellers were excluded from 10 August 2026.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Policy change log"
-        ]
+        "relevant_sources": ["Policy change log"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1287,15 +905,11 @@
       "expected": {
         "reference": "1 April: 3 years. 1 May: 5 years (the extension applies from 15 April 2026).",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Warranty policy"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1306,16 +920,11 @@
       "expected": {
         "reference": "A store-credit return (days 31 to 90) needs an RMA form and gives store credit. A damaged-in-transit claim must be reported within 48 hours, needs no form, and gets a replacement or a full refund.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Refund policy",
-          "Damaged-in-transit claims"
-        ]
+        "relevant_sources": ["Refund policy", "Damaged-in-transit claims"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1325,19 +934,12 @@
       "input": "How does a Summit member's refund window compare with a Trail member's?",
       "expected": {
         "reference": "60 days for Summit, 30 days for Trail.",
-        "contains": [
-          "60",
-          "30"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["60", "30"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Fernhollow Club membership"
-        ]
+        "relevant_sources": ["Fernhollow Club membership"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1348,15 +950,11 @@
       "expected": {
         "reference": "The backpack warranty extension (15 April 2026) came before the Summit tier (2 June 2026).",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Policy change log"
-        ]
+        "relevant_sources": ["Policy change log"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1366,18 +964,12 @@
       "input": "How did the gift card validity rule change, and when?",
       "expected": {
         "reference": "From 1 November 2025, gift cards are valid for 36 months instead of 24.",
-        "contains": [
-          "36"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["36"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Policy change log"
-        ]
+        "relevant_sources": ["Policy change log"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1388,15 +980,11 @@
       "expected": {
         "reference": "About five months: 1 January 2026 to 2 June 2026.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Policy change log"
-        ]
+        "relevant_sources": ["Policy change log"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1406,19 +994,12 @@
       "input": "How soon does a refund to a card arrive, compared with store credit after an accepted return?",
       "expected": {
         "reference": "A card refund within 5 working days; store credit within 1 working day.",
-        "contains": [
-          "5",
-          "1"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["5", "1"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Internal systems"
-        ]
+        "relevant_sources": ["Internal systems"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1428,20 +1009,12 @@
       "input": "How do the reply times for a level 2 escalation and a data request compare?",
       "expected": {
         "reference": "Level 2: within 4 working hours. A data request: within 30 days.",
-        "contains": [
-          "4",
-          "30"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["4", "30"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Support hours and escalation",
-          "Customer data requests"
-        ]
+        "relevant_sources": ["Support hours and escalation", "Customer data requests"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1451,20 +1024,12 @@
       "input": "Which is longer, the time to report transit damage or the time to ask for a price match?",
       "expected": {
         "reference": "The price match: 14 days after delivery, against 48 hours for transit damage.",
-        "contains": [
-          "48",
-          "14"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["48", "14"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Damaged-in-transit claims",
-          "Price match policy"
-        ]
+        "relevant_sources": ["Damaged-in-transit claims", "Price match policy"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1475,15 +1040,11 @@
       "expected": {
         "reference": "Sleeping bags: 3 years. Cooking equipment: 1 year.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Warranty policy"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1493,19 +1054,12 @@
       "input": "Is international delivery more or less expensive than express?",
       "expected": {
         "reference": "More: £14.95 per order, against £9.95 for express.",
-        "contains": [
-          "14.95",
-          "9.95"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["14.95", "9.95"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1515,18 +1069,12 @@
       "input": "How much more does a Ridgeline 2 pole set cost outside the recall than under it?",
       "expected": {
         "reference": "£35 more: it costs £35 normally and is free under the recall.",
-        "contains": [
-          "35"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["35"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 tent"
-        ]
+        "relevant_sources": ["Ridgeline 2 tent"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1537,15 +1085,11 @@
       "expected": {
         "reference": "The pole recall (1 September 2026), after the price-match exclusion (10 August 2026).",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Policy change log"
-        ]
+        "relevant_sources": ["Policy change log"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1555,20 +1099,12 @@
       "input": "How does the time to check a returned item compare with the time to assess a warranty claim?",
       "expected": {
         "reference": "Returned items: within 2 working days of arriving. Warranty claims: within 10 working days.",
-        "contains": [
-          "2",
-          "10"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["2", "10"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Returns authorisation form",
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Returns authorisation form", "Warranty policy"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1579,15 +1115,11 @@
       "expected": {
         "reference": "Ridge: free standard delivery. Summit: free express delivery.",
         "contains": [],
-        "tools": [
-          "kb_search"
-        ],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Fernhollow Club membership"
-        ]
+        "relevant_sources": ["Fernhollow Club membership"]
       },
       "metadata": {
         "question_kind": "comparison"
@@ -1597,19 +1129,12 @@
       "input": "What does the Returns Desk do, and where is it based?",
       "expected": {
         "reference": "Part of Logistics at the Northgate warehouse: receives and checks returns (within 2 working days), processes returns authorisation forms in Returnbox, and asks Finance Operations to issue store credit. Open Monday to Friday, 8:00 to 17:00.",
-        "contains": [
-          "Northgate"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Northgate"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Teams and contacts",
-          "Returns authorisation form"
-        ]
+        "relevant_sources": ["Teams and contacts", "Returns authorisation form"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1619,19 +1144,12 @@
       "input": "Tell me everything about Ledgerly.",
       "expected": {
         "reference": "The finance system, owned by Finance Operations, through which every payment to a customer goes: refunds (within 5 working days), price-match differences and store credit (within 1 working day). Only Finance Operations staff have accounts.",
-        "contains": [
-          "Finance Operations"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Finance Operations"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Internal systems",
-          "Teams and contacts"
-        ]
+        "relevant_sources": ["Internal systems", "Teams and contacts"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1641,19 +1159,12 @@
       "input": "What is Returnbox used for, and what happens when it's down?",
       "expected": {
         "reference": "The returns system, owned by the Returns Desk: returns authorisation forms and RMA numbers. When it's down, use paper form RF-2 and email it to the Returns Desk.",
-        "contains": [
-          "RF-2"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["RF-2"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Internal systems",
-          "Returns authorisation form"
-        ]
+        "relevant_sources": ["Internal systems", "Returns authorisation form"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1663,20 +1174,12 @@
       "input": "What does the Product Quality team handle?",
       "expected": {
         "reference": "Warranty claims (within 10 working days) and product recalls, such as the Ridgeline 2 pole recall, plus an on-call engineer for urgent safety issues.",
-        "contains": [
-          "recall"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["recall"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Teams and contacts",
-          "Warranty policy",
-          "Ridgeline 2 pole recall"
-        ]
+        "relevant_sources": ["Teams and contacts", "Warranty policy", "Ridgeline 2 pole recall"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1686,19 +1189,12 @@
       "input": "What is CareDesk, and how are its tags used?",
       "expected": {
         "reference": "The ticketing system, owned by Customer Care. Tags route tickets: WTY and RCL to Product Quality, DIT to Courier Liaison, PRV to the Privacy Office, ESC to team leads.",
-        "contains": [
-          "WTY",
-          "PRV"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["WTY", "PRV"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Internal systems"
-        ]
+        "relevant_sources": ["Internal systems"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1708,19 +1204,12 @@
       "input": "Tell me about Trailhead.",
       "expected": {
         "reference": "The order system, owned by Customer Care: orders, delivery status, purchase history and Club membership. Refunds start there, and members need no receipt because their purchases are in it.",
-        "contains": [
-          "Customer Care"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Customer Care"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Internal systems",
-          "Fernhollow Club membership"
-        ]
+        "relevant_sources": ["Internal systems", "Fernhollow Club membership"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1730,19 +1219,12 @@
       "input": "What does Finance Operations do?",
       "expected": {
         "reference": "It pays out refunds, price-match differences and store credit through Ledgerly, and doesn't speak to customers directly.",
-        "contains": [
-          "Ledgerly"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Ledgerly"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Teams and contacts",
-          "Internal systems"
-        ]
+        "relevant_sources": ["Teams and contacts", "Internal systems"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1752,19 +1234,12 @@
       "input": "What does Courier Liaison do?",
       "expected": {
         "reference": "It files claims with Swiftline Couriers and BrightPost when parcels arrive damaged or go missing (DIT tickets), and sends a prepaid label if it needs a damaged item back.",
-        "contains": [
-          "claim"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["claim"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Teams and contacts",
-          "Damaged-in-transit claims"
-        ]
+        "relevant_sources": ["Teams and contacts", "Damaged-in-transit claims"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1774,19 +1249,12 @@
       "input": "What does the Privacy Office handle?",
       "expected": {
         "reference": "Customers' personal data requests: copies, corrections and deletion. It replies within 30 days, and only it deletes accounts.",
-        "contains": [
-          "30"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["30"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Teams and contacts",
-          "Customer data requests"
-        ]
+        "relevant_sources": ["Teams and contacts", "Customer data requests"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1796,18 +1264,12 @@
       "input": "Tell me about the Fernhollow Club's Summit tier.",
       "expected": {
         "reference": "Added 2 June 2026: £45 a year, 15% off, free express delivery, a 60-day refund window and a £10 birthday voucher.",
-        "contains": [
-          "45"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["45"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Fernhollow Club membership"
-        ]
+        "relevant_sources": ["Fernhollow Club membership"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1817,19 +1279,12 @@
       "input": "What should I know about Swiftline Couriers?",
       "expected": {
         "reference": "It handles standard UK and EU delivery, updates tracking once a day, and provides the prepaid labels for Ridgeline 2 recall refunds.",
-        "contains": [
-          "standard"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["standard"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Delivery and shipping",
-          "Ridgeline 2 pole recall"
-        ]
+        "relevant_sources": ["Delivery and shipping", "Ridgeline 2 pole recall"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1839,19 +1294,12 @@
       "input": "What should I know about BrightPost?",
       "expected": {
         "reference": "It handles express delivery, updates tracking every hour, and its price rise took express from £7.95 to £9.95 on 1 March 2026.",
-        "contains": [
-          "express"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["express"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Delivery and shipping",
-          "Policy change log"
-        ]
+        "relevant_sources": ["Delivery and shipping", "Policy change log"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1861,19 +1309,12 @@
       "input": "Tell me about the Ridgeline 2 tent.",
       "expected": {
         "reference": "A two-person backpacking tent: 2.1 kg, £249, tents warranty. Batches R2-2511 and R2-2512 are recalled because their poles can snap.",
-        "contains": [
-          "249"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["249"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 tent",
-          "Ridgeline 2 pole recall"
-        ]
+        "relevant_sources": ["Ridgeline 2 tent", "Ridgeline 2 pole recall"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1883,18 +1324,12 @@
       "input": "Tell me about the Summit 45 backpack.",
       "expected": {
         "reference": "A 45-litre trekking pack: 1.4 kg, £129, recycled nylon, backpacks warranty; not waterproof (rain cover £15); personalised ones can't be returned.",
-        "contains": [
-          "129"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["129"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Summit 45 backpack"
-        ]
+        "relevant_sources": ["Summit 45 backpack"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1904,19 +1339,12 @@
       "input": "What is an RMA number, and when is one needed?",
       "expected": {
         "reference": "The number Returnbox gives a returns authorisation form, starting RMA-, needed for store-credit returns between day 31 and day 90. Valid for 14 days.",
-        "contains": [
-          "RMA-"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["RMA-"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Returns authorisation form",
-          "Refund policy"
-        ]
+        "relevant_sources": ["Returns authorisation form", "Refund policy"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1926,19 +1354,12 @@
       "input": "What is the Northgate warehouse used for?",
       "expected": {
         "reference": "Returns are sent there and checked by the Returns Desk, and its shop is the click-and-collect point.",
-        "contains": [
-          "click and collect"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["click and collect"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Returns authorisation form",
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Returns authorisation form", "Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1948,19 +1369,12 @@
       "input": "What is the paper form RF-2?",
       "expected": {
         "reference": "The paper returns authorisation form used when Returnbox is down; team leads keep it, and it is emailed to the Returns Desk.",
-        "contains": [
-          "Returnbox"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Returnbox"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Returns authorisation form",
-          "Internal systems"
-        ]
+        "relevant_sources": ["Returns authorisation form", "Internal systems"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1970,19 +1384,12 @@
       "input": "What is store credit, and where does it come from?",
       "expected": {
         "reference": "Money in the customer's account for future orders, from store-credit returns, unrepairable warranty claims, or goodwill gestures; valid 24 months, issued by Finance Operations.",
-        "contains": [
-          "24"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["24"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Store credit and gift cards",
-          "Refund policy"
-        ]
+        "relevant_sources": ["Store credit and gift cards", "Refund policy"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -1992,19 +1399,12 @@
       "input": "What are Customer Care team leads responsible for?",
       "expected": {
         "reference": "Level 2 escalations (tag ESC), approving price matches, and goodwill gestures; they keep the RF-2 paper form.",
-        "contains": [
-          "price match"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["price match"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Teams and contacts",
-          "Support hours and escalation"
-        ]
+        "relevant_sources": ["Teams and contacts", "Support hours and escalation"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -2014,19 +1414,12 @@
       "input": "What is the Product Quality on-call engineer for?",
       "expected": {
         "reference": "Urgent safety issues, at any hour, such as a recalled pole that hurt someone; phone them first, then open a ticket.",
-        "contains": [
-          "safety"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["safety"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Support hours and escalation",
-          "Ridgeline 2 pole recall"
-        ]
+        "relevant_sources": ["Support hours and escalation", "Ridgeline 2 pole recall"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -2036,19 +1429,12 @@
       "input": "What is the WTY tag?",
       "expected": {
         "reference": "The CareDesk tag for warranty claims, which routes the ticket to Product Quality.",
-        "contains": [
-          "Product Quality"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Product Quality"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Internal systems",
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Internal systems", "Warranty policy"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -2058,19 +1444,12 @@
       "input": "Tell me about gas canisters.",
       "expected": {
         "reference": "They can't be refunded once shipped, and go by standard delivery to UK addresses only, because couriers won't fly them.",
-        "contains": [
-          "standard"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["standard"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Refund policy",
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Refund policy", "Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -2080,19 +1459,12 @@
       "input": "Tell me about gift cards.",
       "expected": {
         "reference": "£10 to £250, valid 36 months (24 if bought before 1 November 2025), never refundable or exchangeable for cash.",
-        "contains": [
-          "36"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["36"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Store credit and gift cards",
-          "Refund policy"
-        ]
+        "relevant_sources": ["Store credit and gift cards", "Refund policy"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -2102,19 +1474,12 @@
       "input": "What is the DIT tag used for?",
       "expected": {
         "reference": "Damaged-in-transit and lost-parcel tickets, which go to Courier Liaison.",
-        "contains": [
-          "Courier Liaison"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Courier Liaison"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Internal systems",
-          "Damaged-in-transit claims"
-        ]
+        "relevant_sources": ["Internal systems", "Damaged-in-transit claims"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -2124,19 +1489,12 @@
       "input": "What does batch code R2-2511 mean?",
       "expected": {
         "reference": "A Ridgeline 2 made in November 2025, from a batch whose poles are recalled.",
-        "contains": [
-          "November 2025"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["November 2025"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 tent",
-          "Ridgeline 2 pole recall"
-        ]
+        "relevant_sources": ["Ridgeline 2 tent", "Ridgeline 2 pole recall"]
       },
       "metadata": {
         "question_kind": "entity"
@@ -2146,12 +1504,8 @@
       "input": "In what situations can a customer get money back after the normal 30-day refund window?",
       "expected": {
         "reference": "A recalled product, refunded at any time; a Summit member, who has 60 days; and a damaged-in-transit item that is out of stock (reported within 48 hours).",
-        "contains": [
-          "recall"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["recall"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
@@ -2169,20 +1523,12 @@
       "input": "What are all the ways a customer can end up with store credit?",
       "expected": {
         "reference": "A store-credit return (days 31 to 90), a warranty claim that can't be repaired or replaced, or a goodwill gesture of up to £25.",
-        "contains": [
-          "warranty"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["warranty"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Store credit and gift cards",
-          "Refund policy",
-          "Warranty policy"
-        ]
+        "relevant_sources": ["Store credit and gift cards", "Refund policy", "Warranty policy"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2192,12 +1538,8 @@
       "input": "Which processes don't use a returns authorisation form?",
       "expected": {
         "reference": "Refunds within 30 days, warranty claims, recall returns and damaged-in-transit claims.",
-        "contains": [
-          "recall"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["recall"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
@@ -2215,19 +1557,12 @@
       "input": "Which kinds of customer issue need photos?",
       "expected": {
         "reference": "Warranty claims (photos of the fault) and damaged-in-transit claims (the item and the packaging); price matches need a screenshot.",
-        "contains": [
-          "warranty"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["warranty"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Warranty policy",
-          "Damaged-in-transit claims"
-        ]
+        "relevant_sources": ["Warranty policy", "Damaged-in-transit claims"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2237,19 +1572,12 @@
       "input": "Which tasks need a Customer Care team lead?",
       "expected": {
         "reference": "Approving price matches, goodwill gestures over £10, and customers who ask for a manager (level 2).",
-        "contains": [
-          "price match"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["price match"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Support hours and escalation",
-          "Price match policy"
-        ]
+        "relevant_sources": ["Support hours and escalation", "Price match policy"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2259,12 +1587,8 @@
       "input": "What safety guidance appears across our documents?",
       "expected": {
         "reference": "Phone the Product Quality on-call engineer for anything that hurt or could hurt someone; stop using recalled Ridgeline 2 tents; faults that could hurt someone are urgent.",
-        "contains": [
-          "on-call"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["on-call"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
@@ -2282,12 +1606,8 @@
       "input": "What does Fernhollow do differently for Club members?",
       "expected": {
         "reference": "Discounts, free delivery on paid tiers, a 60-day refund window for Summit, no receipt needed, birthday vouchers and early sale access.",
-        "contains": [
-          "receipt"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["receipt"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
@@ -2305,18 +1625,12 @@
       "input": "What changed in customer policies during 2026?",
       "expected": {
         "reference": "The refund window shortened (January), express price rose (March), backpack warranty extended (April), Summit tier added (June), marketplace price matches excluded (August), Ridgeline 2 pole recall (September).",
-        "contains": [
-          "Summit"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Summit"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Policy change log"
-        ]
+        "relevant_sources": ["Policy change log"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2326,12 +1640,8 @@
       "input": "When doesn't a customer need a receipt?",
       "expected": {
         "reference": "For the Ridgeline 2 recall, and for Club members, whose purchases are in Trailhead.",
-        "contains": [
-          "recall"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["recall"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
@@ -2349,19 +1659,12 @@
       "input": "Which things can never be refunded or exchanged for cash?",
       "expected": {
         "reference": "Gift cards, personalised items, gas canisters once shipped; store credit and gift cards can't be exchanged for cash.",
-        "contains": [
-          "gift cards"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["gift cards"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Refund policy",
-          "Store credit and gift cards"
-        ]
+        "relevant_sources": ["Refund policy", "Store credit and gift cards"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2371,19 +1674,12 @@
       "input": "When do we send customers a prepaid label?",
       "expected": {
         "reference": "For a Ridgeline 2 recall refund (a Swiftline Couriers label from Product Quality), and when Courier Liaison wants a damaged item back.",
-        "contains": [
-          "Swiftline"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Swiftline"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 pole recall",
-          "Damaged-in-transit claims"
-        ]
+        "relevant_sources": ["Ridgeline 2 pole recall", "Damaged-in-transit claims"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2393,19 +1689,12 @@
       "input": "How do our two couriers differ, and where does each come up?",
       "expected": {
         "reference": "Swiftline Couriers: standard and EU delivery, daily tracking, recall labels. BrightPost: express, hourly tracking. Courier Liaison claims against either.",
-        "contains": [
-          "BrightPost"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["BrightPost"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Delivery and shipping",
-          "Damaged-in-transit claims"
-        ]
+        "relevant_sources": ["Delivery and shipping", "Damaged-in-transit claims"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2415,20 +1704,12 @@
       "input": "What time limits does a customer need to know about after delivery?",
       "expected": {
         "reference": "48 hours to report transit damage, 14 days for a price match, 30 days for a refund (60 for Summit), 90 days for store credit.",
-        "contains": [
-          "48"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["48"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Refund policy",
-          "Damaged-in-transit claims",
-          "Price match policy"
-        ]
+        "relevant_sources": ["Refund policy", "Damaged-in-transit claims", "Price match policy"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2438,20 +1719,12 @@
       "input": "What does Finance Operations pay out, across all our policies?",
       "expected": {
         "reference": "Refunds (including recall and damaged-item refunds), price-match differences and store credit, all through Ledgerly.",
-        "contains": [
-          "store credit"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["store credit"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Teams and contacts",
-          "Internal systems",
-          "Damaged-in-transit claims"
-        ]
+        "relevant_sources": ["Teams and contacts", "Internal systems", "Damaged-in-transit claims"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2461,18 +1734,12 @@
       "input": "What are the rules on personal data across our processes?",
       "expected": {
         "reference": "Confirm identity first, never read out personal data or send it elsewhere, only the Privacy Office deletes accounts, records kept 6 years.",
-        "contains": [
-          "Privacy Office"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Privacy Office"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Customer data requests"
-        ]
+        "relevant_sources": ["Customer data requests"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2482,18 +1749,12 @@
       "input": "What does a new Customer Care starter get access to, and who grants it?",
       "expected": {
         "reference": "Trailhead and CareDesk on day one; Returnbox from the Returns Desk; no Ledgerly access.",
-        "contains": [
-          "Returnbox"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Returnbox"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Internal systems"
-        ]
+        "relevant_sources": ["Internal systems"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2503,19 +1764,12 @@
       "input": "Why do items get sent to the Northgate warehouse?",
       "expected": {
         "reference": "Store-credit returns go there for the Returns Desk to check, and it hosts the click-and-collect shop.",
-        "contains": [
-          "Returns Desk"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["Returns Desk"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Returns authorisation form",
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Returns authorisation form", "Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2525,19 +1779,12 @@
       "input": "Which policies depend on whether an item is unused?",
       "expected": {
         "reference": "Refunds within 30 days and store-credit returns both require unused items.",
-        "contains": [
-          "unused"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["unused"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Refund policy",
-          "Returns authorisation form"
-        ]
+        "relevant_sources": ["Refund policy", "Returns authorisation form"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2547,19 +1794,12 @@
       "input": "How are urgent issues handled differently from normal tickets?",
       "expected": {
         "reference": "Safety issues go straight to the Product Quality on-call engineer by phone at any hour, before a ticket.",
-        "contains": [
-          "on-call"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["on-call"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Support hours and escalation",
-          "Ridgeline 2 pole recall"
-        ]
+        "relevant_sources": ["Support hours and escalation", "Ridgeline 2 pole recall"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2569,19 +1809,12 @@
       "input": "How does the Ridgeline 2 recall change our normal returns rules?",
       "expected": {
         "reference": "It refunds in full at any time, outside the refund window, with no receipt and no RMA form, and a prepaid label.",
-        "contains": [
-          "refund"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["refund"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Ridgeline 2 pole recall",
-          "Refund policy"
-        ]
+        "relevant_sources": ["Ridgeline 2 pole recall", "Refund policy"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2591,19 +1824,12 @@
       "input": "Which policies involve Ledgerly, and for what?",
       "expected": {
         "reference": "Refunds, store credit and price-match differences; Finance Operations issues store credit and pays refunds in it.",
-        "contains": [
-          "store credit"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["store credit"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Internal systems",
-          "Store credit and gift cards"
-        ]
+        "relevant_sources": ["Internal systems", "Store credit and gift cards"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2613,18 +1839,12 @@
       "input": "What CareDesk tags are there, and which team handles each?",
       "expected": {
         "reference": "WTY and RCL: Product Quality. DIT: Courier Liaison. PRV: Privacy Office. ESC: team leads.",
-        "contains": [
-          "RCL"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["RCL"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Internal systems"
-        ]
+        "relevant_sources": ["Internal systems"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2634,19 +1854,12 @@
       "input": "What do customers pay for themselves rather than Fernhollow paying?",
       "expected": {
         "reference": "Postage on store-credit returns and customs duties on EU deliveries.",
-        "contains": [
-          "customs"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["customs"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Returns authorisation form",
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Returns authorisation form", "Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2656,19 +1869,12 @@
       "input": "What discounts or free things can a customer get?",
       "expected": {
         "reference": "Club discounts (5 to 15%), free standard or express delivery by tier, free standard delivery over £60, free click and collect, birthday vouchers.",
-        "contains": [
-          "free"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["free"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Fernhollow Club membership",
-          "Delivery and shipping"
-        ]
+        "relevant_sources": ["Fernhollow Club membership", "Delivery and shipping"]
       },
       "metadata": {
         "question_kind": "themes"
@@ -2678,19 +1884,12 @@
       "input": "What happens to a customer's information when their account is deleted?",
       "expected": {
         "reference": "Order and payment records are kept 6 years; name and contact details are removed everywhere else, including the Club; the Privacy Office does it.",
-        "contains": [
-          "6"
-        ],
-        "tools": [
-          "kb_search"
-        ],
+        "contains": ["6"],
+        "tools": ["kb_search"],
         "cites": true
       },
       "labels": {
-        "relevant_sources": [
-          "Customer data requests",
-          "Fernhollow Club membership"
-        ]
+        "relevant_sources": ["Customer data requests", "Fernhollow Club membership"]
       },
       "metadata": {
         "question_kind": "themes"

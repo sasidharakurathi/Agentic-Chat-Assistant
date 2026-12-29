@@ -9,14 +9,14 @@ The corpus was written for the KG-0 measurement in [docs/research/knowledge-grap
 - `documents/`: 16 short Customer Care documents. Each file's first heading is its source name: Refund policy, Returns authorisation form, Warranty policy, Teams and contacts, and so on.
 - `cases.json`: 150 eval cases in the import format, 25 of each kind of question:
 
-| Kind | What it tests |
-|---|---|
-| `single_fact` | One passage answers it. |
-| `multi_hop` | The answer joins two documents, through something one names and the other explains. For example, the Refund policy says a late return needs a returns authorisation form, and the form's page says who checks the item. |
-| `comparison` | Two things side by side, or what changed and when. The Policy change log carries the dates. |
-| `entity` | Everything about one team, system or product, which several documents mention. |
-| `themes` | A question whose answer is spread across the corpus. |
-| `unanswerable` | Nothing in the corpus answers it. The assistant should say so and not guess. |
+| Kind           | What it tests                                                                                                                                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `single_fact`  | One passage answers it.                                                                                                                                                                                                 |
+| `multi_hop`    | The answer joins two documents, through something one names and the other explains. For example, the Refund policy says a late return needs a returns authorisation form, and the form's page says who checks the item. |
+| `comparison`   | Two things side by side, or what changed and when. The Policy change log carries the dates.                                                                                                                             |
+| `entity`       | Everything about one team, system or product, which several documents mention.                                                                                                                                          |
+| `themes`       | A question whose answer is spread across the corpus.                                                                                                                                                                    |
+| `unanswerable` | Nothing in the corpus answers it. The assistant should say so and not guess.                                                                                                                                            |
 
 Each answerable case names the sources it needs in `relevant_sources`, has a short reference answer for the judge, requires a `kb_search` call and a citation, and may require a key phrase. A multi-hop case lists both of its documents, so "found every source" is true only when the answer found both.
 

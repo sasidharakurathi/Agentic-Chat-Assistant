@@ -4,11 +4,11 @@ Fernhollow Outfitters is a fictional outdoor-gear retailer. This is a demo docum
 
 ## When customers can reach us
 
-| Channel | Hours |
-|---|---|
-| Phone | Monday to Saturday, 9:00 to 18:00 |
-| Chat | Every day, 8:00 to 20:00 |
-| Email | Answered within 1 working day |
+| Channel | Hours                             |
+| ------- | --------------------------------- |
+| Phone   | Monday to Saturday, 9:00 to 18:00 |
+| Chat    | Every day, 8:00 to 20:00          |
+| Email   | Answered within 1 working day     |
 
 We're closed on 25 and 26 December and 1 January.
 

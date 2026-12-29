@@ -330,7 +330,8 @@ jobs:
           for mode in public local cloudflare acmedns; do
             docker run --rm \
               -e SITE_ADDRESS=assistant.example.com -e S3_BUCKET=assistant-uploads \
-              -e TLS_MODE=$mode -e CLOUDFLARE_API_TOKEN=ci-token \
+              -e TLS_MODE=$mode \
+              -e CLOUDFLARE_API_TOKEN=ci-placeholder-token-000000000000000000 \
               -e ACMEDNS_USERNAME=ci -e ACMEDNS_PASSWORD=ci -e ACMEDNS_SUBDOMAIN=ci \
               -e ACMEDNS_SERVER_URL=https://auth.acme-dns.io \
               -v "$PWD/deploy/proxy/Caddyfile:/etc/caddy/Caddyfile:ro" \

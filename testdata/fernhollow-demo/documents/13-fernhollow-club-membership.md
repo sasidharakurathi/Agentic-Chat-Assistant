@@ -6,13 +6,13 @@ The Fernhollow Club is our loyalty scheme. Membership is recorded in Trailhead, 
 
 ## Tiers
 
-| | Trail | Ridge | Summit |
-|---|---|---|---|
-| Yearly fee | Free | £20 | £45 |
-| Discount on full-price items | 5% | 10% | 15% |
-| Delivery | Normal prices | Free standard delivery | Free express delivery |
-| Refund window | 30 days | 30 days | 60 days |
-| Birthday voucher | None | £5 | £10 |
+|                              | Trail         | Ridge                  | Summit                |
+| ---------------------------- | ------------- | ---------------------- | --------------------- |
+| Yearly fee                   | Free          | £20                    | £45                   |
+| Discount on full-price items | 5%            | 10%                    | 15%                   |
+| Delivery                     | Normal prices | Free standard delivery | Free express delivery |
+| Refund window                | 30 days       | 30 days                | 60 days               |
+| Birthday voucher             | None          | £5                     | £10                   |
 
 The Summit tier was added on 2 June 2026.
 
