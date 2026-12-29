@@ -3,7 +3,7 @@
 A self-hosted platform to build chat assistants that answer from your own documents and
 databases, use tools and MCP servers, and ask a person before they change anything.
 
-**Demo video:** [Watch the demo (about 15 minutes)](DEMO_VIDEO_URL)
+**Demo video:** [Watch the demo (about 15 minutes)](https://youtu.be/e-LAW0RqWY0)
 
 ## Who it is for
 
