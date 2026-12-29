@@ -480,6 +480,12 @@ scripts.demo_helpdesk` for its demo database.
 
 ### Security
 
+- **Packages with known vulnerabilities updated** (2026-12-29). The Python
+  pins in `apps/api/constraints.txt` moved, among them `pypdf` 7,
+  `mcp` 2.4, `transformers` 5.27 and `soupsieve` 4.1, which needs Python
+  3.11.5 or newer. The web app's test tool is now Vitest 5. `pip-audit`
+  and `npm audit` report nothing. Local search vectors are unchanged, so
+  nothing needs indexing again. Rebuild the images to get the updates.
 - **Nobody decides their own request** (EXPLAINER §19, 9.1, plan D7): the
   person in the conversation used to approve their own write. Now the
   asker confirms only a declared action pinned to their own rows (or a
