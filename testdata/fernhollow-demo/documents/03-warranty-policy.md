@@ -6,13 +6,13 @@ Every product Fernhollow sells has a warranty against manufacturing faults. The 
 
 ## Warranty lengths by category
 
-| Category | Warranty |
-|---|---|
-| Tents | 2 years |
-| Backpacks | 5 years, for purchases from 15 April 2026; 3 years before then |
-| Footwear | 1 year |
-| Sleeping bags | 3 years |
-| Cooking equipment | 1 year |
+| Category          | Warranty                                                       |
+| ----------------- | -------------------------------------------------------------- |
+| Tents             | 2 years                                                        |
+| Backpacks         | 5 years, for purchases from 15 April 2026; 3 years before then |
+| Footwear          | 1 year                                                         |
+| Sleeping bags     | 3 years                                                        |
+| Cooking equipment | 1 year                                                         |
 
 The warranty runs from the date of delivery.
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import atexit
+import base64
 import os
 import shutil
 import tempfile
@@ -37,6 +38,8 @@ if _worker and _named.startswith("sqlite") and _named.endswith(".db"):
     os.environ["DATABASE_URL"] = f"{_named[: -len('.db')]}-{_worker}.db"
 os.environ.setdefault("DATABASE_URL", f"sqlite+aiosqlite:///{_TMP / 'test.db'}")
 os.environ.setdefault("JWT_SECRET", "test-secret-value-that-is-long-enough-xxxxxxxx")
+# A key of the suite's own, so it needs no .env and never uses the real one.
+os.environ.setdefault("APP_KEK", base64.b64encode(b"tests-only".ljust(32, b".")).decode())
 os.environ.setdefault("LOG_FORMAT", "console")
 # The suite makes hundreds of requests from one address in seconds; rate
 # limits are off unless a test turns them on (test_rate_limit.py).

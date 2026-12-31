@@ -7,7 +7,7 @@ import { defineConfig } from "vitest/config";
 // string on the server (react-dom/server), so JSX compiles the way Next
 // compiles it (the automatic runtime), not as React.createElement calls.
 export default defineConfig({
-  esbuild: { jsx: "automatic" },
+  oxc: { jsx: { runtime: "automatic" } },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./", import.meta.url)) },
   },

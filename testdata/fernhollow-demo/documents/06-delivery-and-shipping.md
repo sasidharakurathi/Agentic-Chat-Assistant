@@ -4,11 +4,11 @@ Fernhollow Outfitters is a fictional outdoor-gear retailer. This is a demo docum
 
 ## UK delivery options
 
-| Option | Time | Price | Courier |
-|---|---|---|---|
-| Standard | 3 to 5 working days | £4.95, free on orders over £60 | Swiftline Couriers |
-| Express | Next working day if ordered by 14:00 | £9.95 | BrightPost |
-| Click and collect | 2 working days, from the Northgate warehouse shop | Free | None |
+| Option            | Time                                              | Price                          | Courier            |
+| ----------------- | ------------------------------------------------- | ------------------------------ | ------------------ |
+| Standard          | 3 to 5 working days                               | £4.95, free on orders over £60 | Swiftline Couriers |
+| Express           | Next working day if ordered by 14:00              | £9.95                          | BrightPost         |
+| Click and collect | 2 working days, from the Northgate warehouse shop | Free                           | None               |
 
 Express delivery isn't available to PO boxes or to the Scottish Highlands and islands, where standard delivery takes up to 7 working days.
 

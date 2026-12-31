@@ -20,6 +20,7 @@ __pycache__/
 *.egg-info/
 .eggs/
 build/
+!/apps/web/app/**/build/
 dist/
 wheels/
 .installed.cfg
@@ -101,7 +102,7 @@ minio-data/
 clickhouse-data/
 langfuse-data/
 uploads/
-storage/
+/storage/
 scratch/
 tmp/
 *.sqlite
@@ -147,3 +148,13 @@ CLAUDE.local.md
 
 brag-output/
 brag-output-*/
+
+# Local backups and erasure logs hold personal data. Never commit them.
+/backups/
+/erasures-*.jsonl
+
+# Client outreach is private: names, emails and notes. Never commit it.
+/outreach/
+
+# Private build notes, kept on this machine only.
+/application-notes.md

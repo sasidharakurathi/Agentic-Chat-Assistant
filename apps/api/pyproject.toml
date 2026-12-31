@@ -122,8 +122,13 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-addopts = "-ra"
+# One plugin runs the async tests. anyio brings a pytest plugin too, and with
+# both on, whichever was found first on disk ran the test and the other ran
+# its fixtures, in another event loop: Redis and Postgres clients failed on
+# some Linux machines only.
+addopts = "-ra -p no:anyio"
 markers = [
+    "anyio: an async test (a label only; pytest-asyncio runs them all)",
     "integration: tests that need real infra not always available locally — Postgres/Redis, MinIO, or a large local-model download (deselect with -m 'not integration')",
     "local_models: integration tests that load the local embedder or reranker (a multi-GB download the first time); CI runs them in their own job",
 ]

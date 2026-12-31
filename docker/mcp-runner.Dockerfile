@@ -18,7 +18,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Pinned to what the API resolves (claude-agent-sdk brings mcp 2.x).
-RUN pip install "mcp==2.1.1" "uv"
+RUN pip install "mcp==2.4.1" "uv"
 
 RUN groupadd --system --gid 10001 runner \
     && useradd --system --uid 10001 --gid runner --home /tmp --shell /usr/sbin/nologin runner

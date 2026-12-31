@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import errno
 import hmac
 import os
 import secrets
@@ -236,14 +237,20 @@ class Runner:
             ),
         )
         self.sessions[sid] = session
-        session.task = asyncio.create_task(self._run(session, spawn_parameters(req, workdir)))
+        session.task = asyncio.create_task(self._run(session, req))
         with anyio.move_on_after(10):
             await session.ready.wait()
         return session
 
-    async def _run(self, session: Session, params: StdioServerParameters) -> None:
+    async def _run(self, session: Session, req: SessionRequest) -> None:
         reason = "the server exited"
         try:
+            params = spawn_parameters(req, session.workdir)
+            # On POSIX the process started below is the jail, which always
+            # starts. Without this check a missing command counted as started,
+            # and whoever added the server only heard of it on the first call.
+            if POSIX and shutil.which(req.command, path=(params.env or {}).get("PATH")) is None:
+                raise FileNotFoundError(errno.ENOENT, f"command not found: {req.command}")
             with (
                 anyio.move_on_after(session.limits.wall_clock_s) as wall,
                 (session.workdir / ".stderr.log").open("w", encoding="utf-8") as errlog,
